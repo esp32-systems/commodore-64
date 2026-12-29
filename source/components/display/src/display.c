@@ -71,10 +71,11 @@ static DSPTIMING timing;
 //      that, and makes and frees its lists for every copy.) They are started one at a time, in
 //      order : readyRows is a ring of the buffers to do, from readyTail to readyHead.
 //
-static int rowPhase;                                                                // What the frame buffer's address is,
-                                                                                    // from a multiple of ROW_ALIGN : the
-                                                                                    // rows are the same.
-static uint8_t *rowMemory;                                                          // ROW_BUFFERS rows of DSP_STRIDE
+#define ROW_SPACE           (DSP_STRIDE + ROW_ALIGN)                                // One row, and room for it to begin later
+static int phases[BUFFERS];                                                         // How far each frame buffer is past a
+                                                                                    // multiple of ROW_ALIGN (the driver only
+                                                                                    // makes it one of 64). A row for it is too.
+static uint8_t *rowMemory;                                                          // ROW_BUFFERS of ROW_SPACE
 static gdma_link_list_handle_t rowFrom[ROW_BUFFERS],rowTo[ROW_BUFFERS];             // Their lists
 static gdma_channel_handle_t copyFrom,copyTo;                                       // The channels (TX and RX)
 static portMUX_TYPE rowLock = portMUX_INITIALIZER_UNLOCKED;                         // For these :
@@ -101,7 +102,7 @@ static bool IRAM_ATTR _RowCopied(gdma_channel_handle_t channel,gdma_event_data_t
     BaseType_t woken = pdFALSE;
     portENTER_CRITICAL_ISR(&rowLock);
     const int n = readyRows[readyTail % ROW_BUFFERS];
-    uint8_t *row = rowMemory + n * DSP_STRIDE;
+    uint8_t *row = rowMemory + n * ROW_SPACE;
     if (buffersUsed == 1) _TimeLine(rowLine[n]);
     readyTail++;
     copying = false;
@@ -133,15 +134,12 @@ static void _StartRowCopier(void) {
         gdma_register_rx_event_callbacks(copyTo,&callbacks,NULL) != ESP_OK) ERROR("Display DMA");
 
     freeRows = xQueueCreate(ROW_BUFFERS,sizeof(uint8_t *));
-    rowPhase = (uintptr_t)frameBuffers[0] & (ROW_ALIGN - 1);
-    rowMemory = heap_caps_aligned_alloc(ROW_ALIGN,ROW_BUFFERS * DSP_STRIDE + ROW_ALIGN,MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
+    rowMemory = heap_caps_aligned_alloc(ROW_ALIGN,ROW_BUFFERS * ROW_SPACE,MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
     if (freeRows == NULL || rowMemory == NULL) ERROR("Display rows");
-    rowMemory += rowPhase;
-    if (rowPhase != 0) LOG("The frame buffer isn't lined up : %p",frameBuffers[0]);
     gdma_link_list_config_t list = { .num_items = ROW_LINES,.item_alignment = 8 };  // (8 : the AXI DMA's.)
     for (int i = 0;i < ROW_BUFFERS;i++) {
         if (gdma_new_link_list(&list,&rowFrom[i]) != ESP_OK || gdma_new_link_list(&list,&rowTo[i]) != ESP_OK) ERROR("Display rows");
-        uint8_t *row = rowMemory + i * DSP_STRIDE;
+        uint8_t *row = rowMemory + i * ROW_SPACE;
         xQueueSend(freeRows,&row,0);
     }
 }
@@ -164,7 +162,7 @@ uint8_t *DSPRowBuffer(void) {
     uint8_t *row;
     xQueueReceive(freeRows,&row,portMAX_DELAY);
     __atomic_add_fetch(&rowsWaiting,1,__ATOMIC_SEQ_CST);
-    return row;
+    return row + phases[drawing];
 }
 
 //
@@ -175,13 +173,14 @@ uint8_t *DSPRowBuffer(void) {
 
 static int listRows[ROW_BUFFERS];                                                   // Lines each one's lists are made for,
 static int listFrom[ROW_BUFFERS],listSize[ROW_BUFFERS];                             // and which bytes of them
+static uint8_t *listRow[ROW_BUFFERS];                                               // (which has the phase in it)
 static volatile uint32_t *rowGoes[ROW_BUFFERS];                                     // Where the first line's address is
 
 static void _MakeLists(int n,uint8_t *row,int first,int size,int rows) {
     gdma_buffer_mount_config_t from[ROW_LINES] = { 0 },to[ROW_LINES] = { 0 };       // The same line, to each of its lines
     for (int r = 0;r < rows;r++) {
         from[r].buffer = row + first;
-        to[r].buffer = frameBuffers[0] + r * DSP_STRIDE + first;
+        to[r].buffer = frameBuffers[drawing] + r * DSP_STRIDE + first;
         from[r].length = to[r].length = size;
         from[r].buffer_alignment = to[r].buffer_alignment = ROW_ALIGN;
     }
@@ -193,7 +192,7 @@ static void _MakeLists(int n,uint8_t *row,int first,int size,int rows) {
     for (int r = 0;r < rows;r++) {                                                  // Is it laid out as it's thought to be ?
         if (rowGoes[n][r * LIST_WORDS] != (uint32_t)to[r].buffer) ERROR("Display lists");
     }
-    listRows[n] = rows;listFrom[n] = first;listSize[n] = size;
+    listRows[n] = rows;listFrom[n] = first;listSize[n] = size;listRow[n] = row;
 }
 
 /**
@@ -210,16 +209,17 @@ static void _MakeLists(int n,uint8_t *row,int first,int size,int rows) {
  * @param[in]  rows   How many lines (each the same, up to 4)
  */
 void DSPRowOutput(uint8_t *row,int x,int width,int y,int rows) {
-    int first = ((x + rowPhase) & ~(ROW_ALIGN - 1)) - rowPhase;
-    int end = ((x + width + rowPhase + ROW_ALIGN - 1) & ~(ROW_ALIGN - 1)) - rowPhase;
+    const int phase = phases[drawing];
+    int first = ((x + phase) & ~(ROW_ALIGN - 1)) - phase;
+    int end = ((x + width + phase + ROW_ALIGN - 1) & ~(ROW_ALIGN - 1)) - phase;
     if (first < 0) first += ROW_ALIGN;                                              // Never outside the line : what is there isn't
     if (end > DSP_STRIDE) end -= ROW_ALIGN;                                         // ours.
     if (x > first) memset(row + first,0,x - first);
     if (x + width < end) memset(row + x + width,0,end - x - width);
     cacheStale[drawing] = true;
     esp_cache_msync(row + first,end - first,ESP_CACHE_MSYNC_FLAG_DIR_C2M);
-    int n = (row - rowMemory) / DSP_STRIDE;                                         // Usually only where it goes changes.
-    if (listRows[n] != rows || listFrom[n] != first || listSize[n] != end - first) _MakeLists(n,row,first,end - first,rows);
+    int n = (row - rowMemory) / ROW_SPACE;                                          // Usually only where it goes changes.
+    if (listRows[n] != rows || listRow[n] != row || listFrom[n] != first || listSize[n] != end - first) _MakeLists(n,row,first,end - first,rows);
     for (int r = 0;r < rows;r++) rowGoes[n][r * LIST_WORDS] = (uint32_t)(frameBuffers[drawing] + (y + r) * DSP_STRIDE + first);
     rowLine[n] = y;
     __asm__ __volatile__("fence");
@@ -246,10 +246,11 @@ void DSPRowOutput(uint8_t *row,int x,int width,int y,int rows) {
  * @param[in]  rows    How many lines (each the same)
  */
 void DSPRowOutputSpans(uint8_t *row,const uint16_t *spans,int count,int y,int rows) {
+    uint8_t *whole = rowMemory + (row - rowMemory) / ROW_SPACE * ROW_SPACE;         // As freeRows has it
     while (__atomic_load_n(&rowsWaiting,__ATOMIC_SEQ_CST) > 1) {}                   // DMA rows (DSPRowOutput()) first
     if (count == 0) {                                                               // Nothing to copy
         __atomic_sub_fetch(&rowsWaiting,1,__ATOMIC_SEQ_CST);
-        xQueueSend(freeRows,&row,portMAX_DELAY);
+        xQueueSend(freeRows,&whole,portMAX_DELAY);
         return;
     }
     int first = spans[0];                                                           // The bytes the spans cover,
@@ -263,26 +264,7 @@ void DSPRowOutputSpans(uint8_t *row,const uint16_t *spans,int count,int y,int ro
                         ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);   // from the cache, once.
     }
     __atomic_sub_fetch(&rowsWaiting,1,__ATOMIC_SEQ_CST);                            // The row back
-    xQueueSend(freeRows,&row,portMAX_DELAY);
-}
-
-/**
- * @brief      Have the frame buffers start on a multiple of ROW_ALIGN, so that whole lines can be copied to them.
- *
- *             The panel's driver allocates them, on any multiple of 64. So leave a hole for each, which does start on
- *             one : a little bigger than it needs, as a hole is only looked in when it is sure to be big enough. If any
- *             isn't lined up when they are made, only the first is used.
- */
-#define HOLE_EXTRA          (256 * 1024)
-
-static void _LineUpFrameBuffers(void) {
-    void *holes[BUFFERS],*between[BUFFERS];
-    for (int i = 0;i < BUFFERS;i++) {
-        holes[i] = heap_caps_aligned_alloc(ROW_ALIGN,DSP_STRIDE * DSP_HEIGHT + HOLE_EXTRA,MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT | MALLOC_CAP_DMA);
-        between[i] = heap_caps_malloc(64,MALLOC_CAP_SPIRAM);                        // (Never freed, so they stay apart)
-        if (between[i] == NULL) LOG("The frame buffers can't be kept apart");
-    }
-    for (int i = 0;i < BUFFERS;i++) heap_caps_free(holes[i]);                       // (NULL does nothing.)
+    xQueueSend(freeRows,&whole,portMAX_DELAY);
 }
 
 /**
@@ -453,15 +435,14 @@ void DSPInitialise(void) {                                                      
         .reset_gpio_num = -1,
         .vendor_config = &vendorConfig,
     };
-    _LineUpFrameBuffers();
     if (esp_lcd_new_panel_lt8912b(&io,&panelConfig,&panel) != ESP_OK) ERROR("LT8912B panel");
     if (esp_lcd_panel_reset(panel) != ESP_OK) ERROR("LT8912B reset");
     if (esp_lcd_panel_init(panel) != ESP_OK) ERROR("LT8912B init");
 
     if (esp_lcd_dpi_panel_get_frame_buffer(panel,BUFFERS,(void **)&frameBuffers[0],(void **)&frameBuffers[1],(void **)&frameBuffers[2]) != ESP_OK) ERROR("Frame buffer");
     buffersMade = BUFFERS;
-    for (int i = 0;i < BUFFERS;i++) {                                               // All alike, and they need to be good.
-        if (((uintptr_t)frameBuffers[i] & (ROW_ALIGN - 1)) != 0) { LOG("Frame buffer %d isn't lined up, so there is only one",i);buffersMade = 1; }
+    for (int i = 0;i < BUFFERS;i++) {
+        phases[i] = (uintptr_t)frameBuffers[i] & (ROW_ALIGN - 1);
         memset(frameBuffers[i],0,DSP_STRIDE * DSP_HEIGHT);
         esp_cache_msync(frameBuffers[i],DSP_STRIDE * DSP_HEIGHT,ESP_CACHE_MSYNC_FLAG_DIR_C2M);
     }
