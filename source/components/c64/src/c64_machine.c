@@ -860,7 +860,8 @@ bool C64Initialise(void) {
     cia1.inA = _KeysA;cia1.inB = _KeysB;cia1.changed = _KeysChanged;cia1.setInterrupt = _Interrupt1;
     cia2.inA = _SerialA;cia2.inB = _UserB;cia2.changed = _PortChanged;cia2.setInterrupt = _Interrupt2;
     if (!MEMInitialise(&chips) || !VIDInitialise()) return false;
-    for (int a = 0;a < 0x10000;a++) c64Memory.ram[a] = (a & 64) ? 0xFF : 0;         // As it is when it is turned on
+    for (int a = 0;a < 0x10000;a++)                                                 // As it is when it is turned on : some unpackers
+        c64Memory.ram[a] = ((((a + 2) >> 2) ^ (a >> 14)) & 1) ? 0xFF : 0;           // use what is there (Denniffia's)
     return true;
 }
 
