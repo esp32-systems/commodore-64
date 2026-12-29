@@ -345,6 +345,29 @@ static bool real1541 = true;
 void C64Set1541Loading(int how) { loading1541 = how; }
 int C64Get1541Loading(void) { return loading1541; }
 
+//
+//      The KERNAL calls STOP for each byte. A program that starts itself by being loaded over its vector is given the rest of
+//      the file that way, and can send it somewhere else : F-14 Tomcat does. That has to be the KERNAL's own loading.
+//
+#define STOP_VECTOR     (0x328)
+#define KERNAL_STOP     (0xF6ED)
+
+static bool _ChangesStop(const uint8_t *data,int start) {
+    if ((MEMPeek(STOP_VECTOR) | (MEMPeek(STOP_VECTOR + 1) << 8)) != KERNAL_STOP) return true;
+    uint8_t sector[256];
+    memcpy(sector,data,sizeof(sector));
+    for (int from = 4;start <= STOP_VECTOR + 1;from = 2) {
+        const int last = (sector[0] == 0) ? sector[1] : 255;
+        for (int i = from;i <= last;i++,start++) {
+            if (start == STOP_VECTOR && sector[i] != (KERNAL_STOP & 0xFF)) return true;
+            if (start == STOP_VECTOR + 1 && sector[i] != (KERNAL_STOP >> 8)) return true;
+        }
+        if (sector[0] == 0) break;
+        D41ReadSector(sector[0],sector[1],sector);
+    }
+    return false;
+}
+
 static bool _QuickLoad(void) {
     uint8_t data[256];
     int track,sector;
@@ -359,10 +382,11 @@ static bool _QuickLoad(void) {
         if (++count > MOST_SECTORS || !D41ReadSector(t,s,next)) return false;
         t = next[0];s = next[1];
     }
+    if (_ChangesStop(data,MEMPeek(0xAE) | (MEMPeek(0xAF) << 8))) return false;
     for (int from = 4;;from = 2) {
         const int last = (data[0] == 0) ? data[1] : 255;
         for (int i = from;i <= last;i++) {
-            MEMStore(MEMPeek(0xAE) | (MEMPeek(0xAF) << 8),data[i]);                       // (As the KERNAL does : it can load over these)
+            MEMStore(MEMPeek(0xAE) | (MEMPeek(0xAF) << 8),data[i]);                 // (As the KERNAL does : it can load over these)
             const uint8_t low = MEMPeek(0xAE) + 1;
             MEMPoke(0xAE,low);
             if (low == 0) MEMPoke(0xAF,MEMPeek(0xAF) + 1);
@@ -370,7 +394,7 @@ static bool _QuickLoad(void) {
         if (data[0] == 0) break;
         D41ReadSector(data[0],data[1],data);
     }
-    MEMPoke(0x90,MEMPeek(0x90) | 0x40);                                                        // The end of the file
+    MEMPoke(0x90,MEMPeek(0x90) | 0x40);                                             // The end of the file
     return true;
 }
 
