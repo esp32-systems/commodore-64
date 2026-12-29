@@ -15,5 +15,10 @@ The first version. It was made from the Commodore 128 emulator on 29th December 
 - An Action Replay that is told to let go stays as that left it.
 - Quick LOAD leaves a file that is loaded over the STOP vector to the KERNAL. F-14 Tomcat's start is one.
 - What is read where there is nothing (`$DE00`, or colour RAM's top half) is what the VIC has just fetched, as on a real one. Rock'n Wrestle needs it.
+- The three buffers are really used on the board. Before, the driver never lined them up as was asked, so there was only one.
+- A frame has up to 10ms to be drawn before it is shown, and one that is late doesn't cost the next.
+- The 1541 no longer holds up the C64 on the board : core 0 runs it for itself when a program looks at the bus.
+- A line is fetched before it ends, even if a bad line holds up an instruction until then. Turrican 2's title and status area jumped by 8 lines without it.
+- `control.py display` says how long core 0's longest frame was, and why frames weren't drawn.
 - STA with an index reads the address before it writes, as a 6510 does, so it clears a CIA's flags. Pool Billard needs it.
 - Tapes load quickly when their first file has the tape's own interrupt vector in it, and when a title page shows as the end is waited for. Hawkeye needs both.

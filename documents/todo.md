@@ -12,7 +12,7 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 
 **Only when the owner says that it can be used.**
 
-- The three buffers, against one, in Mayhem in Monsterland : `control.py display 10 1`, `display 10 3` and `cores 10`.
-- Why Turrican 2's title still judders at 50Hz.
-- About 50 of the hardest games, and their speeds. Robocop 2 drew 47.9 frames of 50 before, and Myth was black.
+- Why about one frame in a second takes core 0 from 24 to 32ms in Robocop 2, though it now draws all 50.
+- Loading with something moving on the screen, which draws 33 frames of 50 in Turrican 2.
+- The rest of the hardest games, and their speeds. Myth was black.
 - Tapes.

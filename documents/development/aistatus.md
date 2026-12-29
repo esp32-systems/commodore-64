@@ -2,7 +2,7 @@
 
 For whoever picks this up, a person or an AI. Read it first, then `plans.md`, which says what is done and what isn't, and `../todo.md` for what is left.
 
-**It works on the PC.** It hasn't been run on the board (29th December 2026). It isn't on GitHub, as the owner hasn't asked for that.
+**It works on the PC and on the board** (29th December 2026). Turrican 2, Mayhem in Monsterland and Robocop 2 have been played on the board, at full speed. It isn't on GitHub, as the owner hasn't asked for that.
 
 ## What it is
 
@@ -26,7 +26,9 @@ A Commodore 64 : a 6510, 64K, a VIC-II, two CIAs, a SID, a 1541 and a datasette.
 - **The KERNAL is changed in memory.** `_Catch()` in `c64_machine.c`, and `DRVPatch()`, put a `$02` where LOAD and the drives' routines are caught. Each is only there while it is needed, as some programs add up the ROM.
 - **Loading a tape quickly has its own time.** `ahead` is how far the tape and CIAs are ahead of the rest. Anything that gives a CIA a time must add it. A loop is only passed over if it is about to see nothing new.
 - **After a quick block from tape the ROM finishes the job**, in the interrupt that would have read the last byte. Cyberload counts on how long that takes.
-- The 1541 is on the other core on the board. Both sides give the time with whatever they do to the bus.
+- **The 1541 is on core 1 on the board, but core 0 runs it too**, when a program looks at the serial bus. `_Take()` and `_Leave()` in `drive1541.c` say whose turn it is. It never goes past the C64's own time.
+- **The three frame buffers aren't lined up alike in memory**, so each has its own `phases[]` in `display.c`, and its rows are built for it.
+- **A line has to be fetched before it ends.** `VICEndLine()` and `VICWrite()` see to it. Without that Turrican 2 jumps by 8 lines.
 
 ## Traps
 

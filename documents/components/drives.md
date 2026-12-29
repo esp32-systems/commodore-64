@@ -4,7 +4,7 @@
 
 `drive1541` is a whole 1541 : 6502, two 6522s, 2K, its ROM, and a disk of real GCR. It is there while drive 8 has a D64 or G64, unless the menu says "Fast, not a 1541".
 
-It runs on core 1, and may be up to 400 cycles ahead. When either side looks at the serial bus it waits until the other has got to the same time, and what each puts on it goes across with its time. So they see each other to the cycle. It sleeps when nothing has used it for 2 seconds.
+It usually runs on core 1, 64 cycles at a time, and never goes past the C64's time. When the C64's program reads the serial bus, core 0 doesn't wait for core 1 : it runs the 1541 itself up to that moment, under a lock. What each side puts on the bus goes across with its time. So they see each other to the cycle. It sleeps when nothing has used it for 2 seconds.
 
 `disk1541.c` changes a D64 to GCR and back. Where each byte and sync comes is found once a track. A written disk is saved a second later.
 
