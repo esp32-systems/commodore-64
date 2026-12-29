@@ -833,7 +833,20 @@ void KEEPINRAM(C64RunFrame)(bool draw) {
     VIDEndFrame();
 }
 
+/**
+ * @brief      What is in RAM when a C64 is turned on : 4 bytes of 0 and 4 of $FF in turn, the other way up in each 16K.
+ *             Some unpackers use what is there (Denniffia's). And the last game can't be left in it, as the KERNAL
+ *             starts what is at $8000 if it has CBM80 there.
+ */
+static void _FillRAM(void) {
+    for (int a = 0;a < 0x10000;a++) c64Memory.ram[a] = ((((a + 2) >> 2) ^ (a >> 14)) & 1) ? 0xFF : 0;
+}
+
+/**
+ * @brief      Turn it off and on.
+ */
 void C64Reset(void) {
+    _FillRAM();
     irqs = 0;over = 0;
     D41Destroy();                                                                   // (Before the clock it follows changes)
     if (C64_LINES != timings[hertz == 60].lines) { c64Timing = timings[hertz == 60];VIDRedraw(); }
@@ -860,8 +873,6 @@ bool C64Initialise(void) {
     cia1.inA = _KeysA;cia1.inB = _KeysB;cia1.changed = _KeysChanged;cia1.setInterrupt = _Interrupt1;
     cia2.inA = _SerialA;cia2.inB = _UserB;cia2.changed = _PortChanged;cia2.setInterrupt = _Interrupt2;
     if (!MEMInitialise(&chips) || !VIDInitialise()) return false;
-    for (int a = 0;a < 0x10000;a++)                                                 // As it is when it is turned on : some unpackers
-        c64Memory.ram[a] = ((((a + 2) >> 2) ^ (a >> 14)) & 1) ? 0xFF : 0;           // use what is there (Denniffia's)
     return true;
 }
 

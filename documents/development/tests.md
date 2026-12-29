@@ -13,6 +13,7 @@ All need the PC version built first (`make emulator` in `source/c64`), and run o
 | `source/tests/cartridges/freeze.py` | What the cartridge does | Some seconds | The button of each type of cartridge that has one, with cartridges made by it |
 | `source/tests/tapes/tapes.py` | What was put on the tape | Some seconds | Tapes that it makes, with each kind of loader, quickly and as slowly as a real one |
 | `source/tests/keys.py` | What the keys do | 15 seconds | Keys that are let go at once are still seen by the debugger, the menu and RESTORE |
+| `source/tests/restart.py` | What is on after it | Some seconds | Reset, or starting a file, leaves nothing of the last game in RAM |
 | `source/tests/relative.py` | The disks' formats | Some seconds | Relative files in directories and each kind of image |
 
 The scripts take part of a test's name, to run only those. `timing`, `pictures` and `cartridges` need VICE, at `/aux/builds/svn-mirror/vice`.
@@ -33,6 +34,7 @@ The scripts take part of a test's name, to run only those. `timing`, `pictures` 
 | `tapes.py` | 28 of 28 |
 | `relative.py` | 12 of 12 |
 | `keys.py` | 12 of 12 |
+| `restart.py` | 2 of 2 |
 | Windows, under Wine | BASIC, and `PRINT 6*7` |
 
 Games are in `../validation.md`.

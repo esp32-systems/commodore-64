@@ -8,6 +8,7 @@ The first version. It was made from the Commodore 128 emulator on 29th December 
 
 - A wave from the tape is seen to the cycle, as x64sc sees it. Before, an interrupt could be an instruction late, so the KERNAL now and then lost its place in a tape that runs a little fast : Cosmic Pirate, Everyone's a Wally and Mercenary.
 - RAM starts as x64sc's does : 4 bytes of 0 and 4 of $FF in turn, the other way up in each 16K. Some unpackers use what was there : Denniffia's went back to BASIC without it.
+- Starting a file, or Reset, is turning the C64 off and on, so nothing of the last game is left in RAM. Before, one that had put its own start at `$8000` was started again instead of what was asked for.
 - **Tapes** : `.tap` files, wave by wave, and `.t64`. The waiting is taken out of any loader, or they load as a real one does.
 - **One item in the menu starts any file.**
 - **PAL and NTSC C64s with their own VIC (6569 or 6567) and 6526 CIAs**, or 8521s.
