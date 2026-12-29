@@ -36,8 +36,10 @@ typedef struct {
     void (*changed)(void);                                                          // Port A or B was written
     void (*setInterrupt)(bool on,bool early);                                       // early : the CPU has seen that it is on, so it
                                                                                     // is taken after this instruction
-    void (*sent)(uint8_t d);                                                        // The serial register sent one (or NULL)
     uint8_t portA,portB,directionA,directionB,serial;
+    uint8_t sending;                                                                // Timer A has to go past 0 this many times more, for
+                                                                                    // the serial register to be empty
+    int64_t sentAt;                                                                 // When its flag comes
     CIATIMER timer[2];
     int64_t countAt,countedAt;                                                      // B counting A : when it will, and did
     uint8_t control[2],mask,flags;

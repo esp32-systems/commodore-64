@@ -161,6 +161,9 @@ TESTS = [                                                                   # Na
     ("Light pen : only once a frame",20,BLANK,Pen("    ldx #$ef\n    stx $dc01\n    ldy #$ff\n    sty $dc01\n    #delay 100\n    stx $dc01\n"),Get("$d013","$d014") + PENOFF),
     ("Light pen : low as a frame starts",3,BLANK,Pen("    ldx #$ef\n    stx $dc01\n-   bit $d011\n    bpl -\n-   bit $d011\n    bmi -\n"),Get("$d013","$d014") + PENOFF),
     ("Sprites hit each other : when",70,SCREEN,Sprites(3,0x40) + "    lda $d01e\n" + Line(0x40),Get("$d01e")),
+    ("Serial register's flag, sending",50,BLANK,StartA(9,"$51") + Set("$dc0c",0x55) + "    #delay 130\n",Get("$dc0d")),
+    ("Serial register's flag, two sent",50,BLANK,StartA(9,"$51") + Set("$dc0c",0x55) + Set("$dc0c",0xAA) + "    #delay 170\n    lda $dc0d\n    #delay 120\n",Get("$dc0d")),
+    ("Serial register's interrupt : when",50,BLANK,FREE + StartA(3,"$51") + Set("$dc0d","$88") + "    cli\n" + Set("$dc0c",0x55) + "    #delay 25\n",IRQGET),
 ]
 
 START = f"more = {MORE}\n" + """
@@ -321,11 +324,12 @@ end
     .bend
 """
 
-def Build(tests,folder):
+def Build(tests,folder,pad = 0):                                            # pad moves them all on, if a delay crosses a page
     source,program = os.path.join(folder,"t.asm"),os.path.join(folder,"t.prg")
     with open(source,"w") as f:
-        f.write(START + "".join(Test(n,t) for n,t in enumerate(tests)) + "done lda #$37\n    sta $01\n    lda #$1b\n    sta $d011\nstop jmp stop\n")
+        f.write(START + f"    .fill {pad},$ea\n" + "".join(Test(n,t) for n,t in enumerate(tests)) + "done lda #$37\n    sta $01\n    lda #$1b\n    sta $d011\nstop jmp stop\n")
     r = subprocess.run(["64tass","-a","--quiet","--labels=" + os.path.join(folder,"t.lbl"),"-o",program,source],capture_output = True,text = True)
+    if "a page is crossed" in r.stderr and pad < 60: return Build(tests,folder,pad + 4)
     if r.returncode != 0: sys.exit(r.stderr[:2000])
     for l in open(os.path.join(folder,"t.lbl")):
         if l.split()[0] == "stop": return program,int(l.split("=")[1].strip().replace("$","0x"),0)
