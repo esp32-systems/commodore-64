@@ -58,6 +58,7 @@ bool CIAGet8521(void);
 uint8_t CIARead(CIA *c,int reg,int64_t now);
 void CIAWrite(CIA *c,int reg,uint8_t d,int64_t now);
 int64_t CIANext(void);                                                              // When a timer next goes past 0
+int64_t CIANextAny(void);                                                           // Or when one does, noticed or not
 void CIARun(int64_t now);
 void CIARunAfter(int64_t now,int more);                                             // more : the last instruction looked sooner
 void CIAFrame(CIA *c);                                                              // Time of day, 50 a second

@@ -12,6 +12,9 @@
 //      In the runtime, these options can be given (help.txt has them too) :
 //
 //          -pal -ntsc          50Hz, or 60Hz
+//          -start <file>       A program, tape, disk or cartridge, on the storage : started
+//          -tape <file>        A tape (.tap, .t64 or .prg), on the storage. LOAD presses PLAY
+//          -slowtape           Tapes load as slowly as real ones
 //          -cart <path>        A cartridge
 //          -turbo              The 6510 as fast as it will go
 //          -slowdrive          The 1541 loads as slowly as a real one, LOAD too
@@ -36,6 +39,7 @@
 #include "drives_module.h"
 #include "input.h"
 #include "sid_module.h"
+#include "tape_module.h"
 #include "menu.h"
 #include <string.h>
 #include <stdlib.h>
@@ -58,7 +62,7 @@ static int speed = -1;
 static const char *disks[DRV_UNITS];
 static uint32_t framesWanted = 0;
 static const char *pictureFile = NULL,*dumpFile = NULL,*typeText = NULL,*loadFile = NULL;
-static const char *cartridge = NULL;
+static const char *cartridge = NULL,*tape = NULL,*startFile = NULL;
 
 static void _Options(void) {
     for (int i = 0;i < COMArgumentCount();i++) {
@@ -70,12 +74,15 @@ static void _Options(void) {
         #endif
         if (strcmp(option,"-slowdrive") == 0) C64Set1541Loading(C64_LOAD_REAL);
         if (strcmp(option,"-fastdrive") == 0) C64SetReal1541(false);
+        if (strcmp(option,"-slowtape") == 0) TAPSetQuick(false);
         if (strcmp(option,"-8580") == 0) SETSet8580(1);
         if (strcmp(option,"-8521") == 0) CIASet8521(true);
         if (strcmp(option,"-turbo") == 0) C64SetTurbo(true);
         if (value == NULL) continue;
         if (option[0] == '-' && atoi(option + 1) >= 8 && atoi(option + 1) < 8 + DRV_UNITS) disks[atoi(option + 1) - 8] = value;
         if (strcmp(option,"-cart") == 0) cartridge = value;
+        if (strcmp(option,"-tape") == 0) tape = value;
+        if (strcmp(option,"-start") == 0) startFile = value;
         if (strcmp(option,"-speed") == 0) speed = atoi(value);
         if (strcmp(option,"-frames") == 0) framesWanted = atoi(value);
         if (strcmp(option,"-screenshot") == 0) pictureFile = value;
@@ -134,19 +141,14 @@ static void _Type(void) {
 }
 
 /**
- * @brief      Load a program where it says, and run it if it is a BASIC one.
+ * @brief      Load a program that is on the PC, and run it.
  */
 static void _Load(void) {
     FILE *f = fopen(loadFile,"rb");
-    static uint8_t data[0x10002];
+    static uint8_t data[0x10040];
     const int size = (f == NULL) ? 0 : (int)fread(data,1,sizeof(data),f);
     if (f != NULL) fclose(f);
-    loadFile = NULL;
-    if (size < 3) { LOG("It can't be loaded");return; }
-    const int address = data[0] | (data[1] << 8),end = address + size - 2;
-    for (int i = 0;i < size - 2;i++) c64Memory.ram[(address + i) & 0xFFFF] = data[i + 2];
-    c64Memory.ram[0x2D] = end;c64Memory.ram[0x2E] = end >> 8;                       // Where the program ends
-    if (address == 0x0801) KEYType("run\n");
+    if (!PRGRun(data,size)) LOG("%s can't be loaded",loadFile);
 }
 
 int MAINPROGRAM(void) {
@@ -174,7 +176,10 @@ int MAINPROGRAM(void) {
     _Options();
     if (cartridge != NULL && !CARInsert(cartridge)) LOG("%s can't be used as a cartridge",cartridge);
     for (int i = 0;i < DRV_UNITS;i++) if (disks[i] != NULL) DRVInsert(i,disks[i]);
+    if (tape != NULL) TAPInsert(tape);
     C64Reset();
+    if (startFile != NULL && !PRGRunFile(startFile)) LOG("%s can't be started",startFile);
+    if (loadFile != NULL) _Load();
     if (speed >= 0) C64SetSpeed(speed);
     #ifndef RUNTIME
     LOG("Internal memory : %d free, %d of it for DMA",(int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
@@ -190,13 +195,12 @@ int MAINPROGRAM(void) {
         INPUpdate();
         while (C64Update()) {
             enough = framesWanted != 0 && s->frames >= framesWanted;
-            if (loadFile != NULL && s->frames >= READY_FRAMES) _Load();
             if (typeText != NULL && s->frames >= READY_FRAMES) _Type();
             if (s->frames % 500 == 0 && framesWanted == 0) {
                 LOG("%d%% busy, %d of 500 drawn, %dus out of step",(int)((s->busy - last.busy) / (500 * 200)),(int)(s->drawn - last.drawn),s->outOfStep);
                 last = *s;
             }
-            if (enough || C64GetSpeed() != 0 || COMClockMicroseconds() - from >= FLAT_OUT_US) break;
+            if (enough || (C64GetSpeed() != 0 && !C64IsLoading()) || COMClockMicroseconds() - from >= FLAT_OUT_US) break;
         }
         if (enough) break;
         COMUpdate();

@@ -51,7 +51,7 @@ add_compile_options(-Wall -Wno-unused-variable -Wno-unused-function -Werror -Wno
 include_directories(include)
 set(LIBDIR ${ROOTDIR}/components)
 include_directories(${LIBDIR}/include)
-foreach(part common display usb keyboard hid sound storage roms network via cpu6502 cia vic2 c64 drives drive1541 sid control)
+foreach(part common display usb keyboard hid sound storage roms network via cpu6502 cia vic2 c64 drives drive1541 tape sid control)
     include_directories(${LIBDIR}/${part}/include)
 endforeach()
 
@@ -101,6 +101,7 @@ file(GLOB_RECURSE SHARED_LIB
     "${LIBDIR}/c64/src/*.c"
     "${LIBDIR}/drives/src/*.c"
     "${LIBDIR}/drive1541/src/*.c"
+    "${LIBDIR}/tape/src/*.c"
     "${LIBDIR}/sid/src/*.c"
     "${LIBDIR}/control/src/*.c"
     "${LIBDIR}/network/src/network.c")

@@ -24,6 +24,7 @@
 #include "sound_module.h"
 #include "display_module.h"
 #include "sid_module.h"
+#include "tape_module.h"
 #include "cia_module.h"
 #include "storage_module.h"
 
@@ -47,6 +48,9 @@ static int _GetTurbo(void) { return C64GetTurbo(); }
 static void _SetTurbo(int n) { C64SetTurbo(n != 0); }
 static int _GetReal(void) { return C64GetReal1541(); }
 static void _SetReal(int n) { C64SetReal1541(n != 0); }
+
+static int _GetTape(void) { return TAPGetQuick(); }
+static void _SetTape(int n) { TAPSetQuick(n != 0);C64TapeChanged(); }
 
 static int _GetCIA(void) { return CIAGet8521(); }
 static void _SetCIA(int n) { CIASet8521(n != 0); }
@@ -80,6 +84,7 @@ static const struct {
     { "turbo",0,1,_GetTurbo,_SetTurbo },
     { "loading1541",0,2,C64Get1541Loading,C64Set1541Loading },                    // As a real one, quick LOAD, and flat out too
     { "real1541",0,1,_GetReal,_SetReal },
+    { "tapesfast",0,1,_GetTape,_SetTape },
     { "sid8580",0,1,SETGet8580,SETSet8580 },
     { "cia8521",0,1,_GetCIA,_SetCIA },
     { "volume",0,100,SETGetVolume,SETSetVolume },
@@ -120,6 +125,7 @@ void SETLoad(void) {
         const int number = atoi(value);
         if (strncmp(line,"drive",5) == 0 && atoi(line + 5) >= 8 && !DRVInsert(atoi(line + 5) - 8,value)) LOG("There is no %s",value);
         if (strcmp(line,"cartridge") == 0 && !CARInsert(value)) LOG("There is no %s",value);
+        if (strcmp(line,"tape") == 0 && !TAPInsert(value)) LOG("There is no %s",value);
         for (int i = 0;i < SETTINGS;i++)
             if (strcmp(line,settings[i].name) == 0 && number >= settings[i].low && number <= settings[i].high) settings[i].set(number);
     }
@@ -137,6 +143,7 @@ bool SETSave(void) {
     for (int i = 0;i < SETTINGS;i++) size += snprintf(data + size,sizeof(data) - size,"%s %d\n",settings[i].name,settings[i].get());
     for (int i = 0;i < DRV_UNITS;i++) size += snprintf(data + size,sizeof(data) - size,"drive%d %s\n",i + 8,DRVWhere(i));
     if (CARWhere()[0] != '\0') size += snprintf(data + size,sizeof(data) - size,"cartridge %s\n",CARWhere());
+    if (TAPWhere()[0] != '\0') size += snprintf(data + size,sizeof(data) - size,"tape %s\n",TAPWhere());
     if (tryNext) size += snprintf(data + size,sizeof(data) - size,"trydisplay 1\n");
     if (size >= (int)sizeof(data)) return false;
     int32_t h = STGIsAvailable() ? FSOpenMode(FILE_NAME,FSMODE_WRITE | FSMODE_CREATE) : -1;

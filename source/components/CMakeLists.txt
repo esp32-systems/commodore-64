@@ -15,7 +15,7 @@
 #
 # *******************************************************************************************
 
-set(LIBRARY_PARTS common display usb keyboard hid sound storage roms network via cpu6502 cia vic2 c64 drives drive1541 sid control)
+set(LIBRARY_PARTS common display usb keyboard hid sound storage roms network via cpu6502 cia vic2 c64 drives drive1541 tape sid control)
 
 set(LIBRARY_SOURCES "")
 set(LIBRARY_INCLUDES include)

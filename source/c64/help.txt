@@ -1,4 +1,7 @@
   -pal -ntsc         50Hz (a 6569), or 60Hz (a 6567)
+  -start <file>      a program, tape, disk or cartridge, on the storage : started
+  -tape <file>       a tape (.tap, .t64 or .prg), on the storage. LOAD presses PLAY
+  -slowtape          tapes load as slowly as real ones
   -cart <path>       a cartridge
   -turbo             the 6510 as fast as it will go
   -slowdrive         the 1541 loads as slowly as a real one, LOAD too
@@ -11,7 +14,7 @@
   -screenshot <file> save the display (a PPM file on the PC) when it closes
   -dump <file>       save the RAM, all 64K, when it closes
   -debug             start stopped, in the debugger (Scroll Lock)
-  -load <file>       a program (from the PC, not the storage) : loaded, and run if it is a BASIC one
+  -load <file>       a program (from the PC, not the storage) : loaded and run
   -type <text>       type this once BASIC is ready. \n is RETURN
 
-Example : c64 -storage mycard -8 game.d64 -type 'load"*",8,1\nrun\n'
+Example : c64 -storage mycard -start game.d64

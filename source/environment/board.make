@@ -47,10 +47,10 @@ prepare:
 	if [ $(BUILDENVDIR)board/sdkconfig.defaults -nt $(SDKCONFIG) ]; then rm -f $(SDKCONFIG) ; fi
 
 compile: prepare
-	$(PIOENV) $(PIO) run $(PIOPROJECT)
+	$(PIOENV) $(PIO) run -j 4 $(PIOPROJECT)
 
 upload: prepare
-	$(PIOENV) $(PIO) run $(PIOPROJECT) -t upload --upload-port $(SERIAL_PORT)
+	$(PIOENV) $(PIO) run -j 4 $(PIOPROJECT) -t upload --upload-port $(SERIAL_PORT)
 
 serial:
 	picocom -b $(SERIAL_BAUD_RATE) $(SERIAL_PORT)

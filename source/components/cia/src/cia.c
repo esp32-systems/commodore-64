@@ -128,6 +128,18 @@ int64_t KEEPINRAM(CIANext)(void) {
 }
 
 /**
+ * @return     When a timer next goes past 0, whoever notices, for the machine to know that nothing happens until then.
+ */
+int64_t KEEPINRAM(CIANextAny)(void) {
+    int64_t next = CIANext();
+    for (int n = 0;n < 4;n++) {
+        const CIATIMER *t = &((n < 2) ? &cia1 : &cia2)->timer[n & 1];
+        if (t->running && t->zero < next) next = t->zero;
+    }
+    return next;
+}
+
+/**
  * @brief      The timers' outputs, instead of port B's top bits.
  */
 static uint8_t _Outputs(const CIA *c,uint8_t d,int64_t now) {

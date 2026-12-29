@@ -2,7 +2,7 @@
 // *******************************************************************************************
 //
 //      Name :      menu.c
-//      Purpose :   The menu : resetting, programs, cards, cartridges, and the settings.
+//      Purpose :   The menu : starting files, disks, tapes, cartridges, and the settings.
 //      Date :      24th December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 //
@@ -30,6 +30,7 @@
 #include "c64_machine.h"
 #include "drives_module.h"
 #include "cia_module.h"
+#include "tape_module.h"
 #include "display_module.h"
 #include "sound_module.h"
 #include "storage_module.h"
@@ -81,7 +82,7 @@ static int selected = 0;
 static uint8_t keyQueue[KEYS];                                                      // From the keyboard's handler
 static uint32_t keysIn = 0,keysOut = 0;
 static bool browsing = false;                                                       // Choosing a file
-static int browsingFor = 0;                                                         // Which drive, 0 to 3
+static int browsingFor = 0;                                                         // Which drive, 0 to 3, or one of those below
 static ENTRY *entries = NULL;                                                       // What is in the directory
 static int entryCount,entry,top;                                                    // How many, the one chosen, the first shown
 static char directory[FS_MAXFILENAMESIZE+1] = "";                                   // Where it is looking
@@ -189,15 +190,26 @@ static void _ChangeMouse(int direction) { INPSetMousePort((INPGetMousePort() + d
 static void _ChangePads(int direction) { INPSetFirstPort((INPGetFirstPort() + direction + 3) % 3); }
 
 #define CARTRIDGE       (-1)                                                        // Not a drive
+#define TAPE            (-2)
+#define START           (-3)
 static void _Browse(int what);
 static void _BrowseCartridge(void) { _Browse(CARTRIDGE); }
 static void _Cartridge(char *buffer,int size) { snprintf(buffer,size,"%s",CARWhere()[0] ? _Last(CARWhere()) : "None"); }
+static char lastStart[FS_MAXFILENAMESIZE+1] = "";                                   // Where it was
+static void _BrowseStart(void) { _Browse(START); }
+static void _BrowseTape(void) { _Browse(TAPE); }
+static void _Tape(char *buffer,int size) { snprintf(buffer,size,"%s",TAPWhere()[0] ? _Last(TAPWhere()) : "None"); }
+static void _Player(char *buffer,int size) { snprintf(buffer,size,"%s, at %d%%",TAPPlayPressed() ? "Play" : "Stopped",TAPPosition()); }
+static void _ChangePlayer(int direction) { if (direction < 0) TAPRewind(); else TAPPlay(!TAPPlayPressed()); }
+static void _TapesLoad(char *buffer,int size) { snprintf(buffer,size,"%s",TAPGetQuick() ? "Fast" : "As a real one"); }
+static void _ChangeTapesLoad(int direction) { TAPSetQuick(!TAPGetQuick());C64TapeChanged(); }
 static void _Browse8(void) { _Browse(0); }
 static void _Browse9(void) { _Browse(1); }
 static void _Browse10(void) { _Browse(2); }
 static void _Browse11(void) { _Browse(3); }
 
 static const ITEM items[] = {
+    { "Start a file",NULL,NULL,_BrowseStart },
     { "Restart",NULL,NULL,_Reset },
     { "PAL or NTSC",_Hertz,_ChangeHertz,NULL },
     { "RESTORE key",NULL,NULL,_NMI },
@@ -206,6 +218,9 @@ static const ITEM items[] = {
     { "Drive 9",_Disk9,NULL,_Browse9 },
     { "Drive 10",_Disk10,NULL,_Browse10 },
     { "Drive 11",_Disk11,NULL,_Browse11 },
+    { "Tape",_Tape,NULL,_BrowseTape },
+    { "Player (left rewinds)",_Player,_ChangePlayer,NULL },
+    { "Tapes load",_TapesLoad,_ChangeTapesLoad,NULL },
     { "Cartridge",_Cartridge,NULL,_BrowseCartridge },
     { "Drive 8 is",_Real,_ChangeReal,NULL },
     { "The 1541 loads",_Loading,_ChangeLoading,NULL },
@@ -232,10 +247,11 @@ _Static_assert(FIRST_ROW + sizeof(items) / sizeof(ITEM) <= ROWS - 2,"The menu is
 // *******************************************************************************************
 
 //
-//      It lists the directories and the disk images, and "(this directory)" : a drive can be either. The
-//      C64 isn't reset.
+//      It lists the directories and the files of the kind wanted, and "(this directory)" : a drive can be either. The
+//      C64 isn't reset, but for a cartridge, or a file that is to be started.
 //
 #define NO_CARTRIDGE    "(no cartridge)"
+#define NO_TAPE         "(no tape)"
 
 static int _Compare(const void *a,const void *b) {
     const ENTRY *ea = a,*eb = b;
@@ -245,8 +261,10 @@ static int _Compare(const void *a,const void *b) {
 }
 
 static bool _IsWanted(const char *name) {
-    static const char *disks[] = { ".d64",".d71",".d81",".g64",NULL },*cartridges[] = { ".crt",".bin",".rom",NULL };
-    const char **types = (browsingFor == CARTRIDGE) ? cartridges : disks;
+    static const char *disks[] = { ".d64",".d71",".d81",".g64",NULL },*cartridges[] = { ".crt",".bin",".rom",NULL },
+                      *tapes[] = { ".tap",".t64",".prg",NULL };
+    if (browsingFor == START) return PRGCanRun(name);
+    const char **types = (browsingFor == CARTRIDGE) ? cartridges : (browsingFor == TAPE) ? tapes : disks;
     const char *type = strrchr(name,'.');
     if (type == NULL) return false;
     for (const char **t = types;*t != NULL;t++) if (strcasecmp(type,*t) == 0) return true;
@@ -270,7 +288,7 @@ static void _AddFound(const char *name,bool isDirectory,bool isWanted) {
 
 static void _ReadDirectory(void) {
     entryCount = entry = top = 0;
-    _AddEntry((browsingFor == CARTRIDGE) ? NO_CARTRIDGE : "(this directory)",false);
+    if (browsingFor != START) _AddEntry((browsingFor == CARTRIDGE) ? NO_CARTRIDGE : (browsingFor == TAPE) ? NO_TAPE : "(this directory)",false);
     if (strcmp(directory,"/") != 0) _AddEntry("..",true);
     int first = entryCount;
     int32_t h = FSOpenDirectory(directory);
@@ -289,7 +307,8 @@ static void _Browse(int what) {
     if (!STGIsAvailable()) { _Say("There is no storage");return; }
     if (entries == NULL) entries = malloc(sizeof(ENTRY) * MAX_ENTRIES);
     if (entries == NULL) { _Say("There is no memory for it");return; }
-    snprintf(directory,sizeof(directory),"%s",(what != CARTRIDGE) ? DRVWhere(what) : CARWhere()[0] ? CARWhere() : DRVWhere(0)); // It starts where the drive is.
+    snprintf(directory,sizeof(directory),"%s",(what >= 0) ? DRVWhere(what) : (what == CARTRIDGE && CARWhere()[0]) ? CARWhere() :
+             (what == TAPE && TAPWhere()[0]) ? TAPWhere() : lastStart[0] ? lastStart : DRVWhere(0)); // It starts where the drive is.
     char *slash = strrchr(directory,'/');
     slash[(slash == directory) ? 1 : 0] = '\0';
     _StartAtHome();
@@ -321,6 +340,17 @@ static void _ChooseEntry(void) {
         const bool ok = CARInsert((strcmp(e->name,NO_CARTRIDGE) == 0) ? "" : name);
         settingsChanged = true;browsing = false;
         if (ok) _Reset(); else _Say("It can't be used");
+        return;
+    }
+    if (browsingFor == TAPE) {
+        const bool ok = TAPInsert((strcmp(e->name,NO_TAPE) == 0) ? "" : name);
+        C64TapeChanged();settingsChanged = true;browsing = false;
+        if (!ok) _Say("It can't be used");
+        return;
+    }
+    if (browsingFor == START) {
+        strcpy(lastStart,name);
+        if (PRGRunFile(name)) { settingsChanged = true;_Close(); } else _Say("It can't be started");
         return;
     }
     if (!DRVInsert(browsingFor,name)) { _Say("It can't be used");return; }
@@ -367,7 +397,7 @@ static bool _IsOther(int row) {
  */
 static void _Draw(void) {
     static const char *titles[] = { "Drive 8","Drive 9","Drive 10","Drive 11" };
-    const char *title = !browsing ? "Commodore 64" : (browsingFor == CARTRIDGE) ? "Cartridge" : titles[browsingFor];
+    const char *title = !browsing ? "Commodore 64" : (browsingFor == CARTRIDGE) ? "Cartridge" : (browsingFor == TAPE) ? "Tape" : (browsingFor == START) ? "Start a file" : titles[browsingFor];
     memset(text,' ',sizeof(text));
     for (int row = 0;row < ROWS;row++) text[row][COLUMNS] = '\0';
     _Print(0,(COLUMNS - (int)strlen(title)) / 2,title);

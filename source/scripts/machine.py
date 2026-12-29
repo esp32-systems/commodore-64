@@ -20,7 +20,8 @@ from control import *
 NAME = "the Commodore 64"
 GREETING = "C64CONTROL"
 ROMS = "commodore-64"
-HAS = "sound network profile regs load type joy mouse nmi screen"
+HAS = "sound network profile regs load type joy mouse nmi screen start try"
+START_DIRECTORY = "commodore-64"
 FRAME_RATE = 985248 / (312 * 63)   # 50.12 frames a second
 REGISTERS = ["A","X","Y","S","P","PC","PORT"]
 REGISTER_ROW = [7]
@@ -36,10 +37,8 @@ MEMORIES = { "ram":("RAM",None,"the RAM, without the ROMs or a cartridge over it
 #       The text on the screen, from the picture's own registers.
 #
 def ScreenLines(link):
-    def IO(a): return int(link.Command("IO","{0:X}".format(a)),16)
     width,height = 40,25
-    start = (~IO(0xDD00) & 3) * 0x4000 + (IO(0xD018) >> 4) * 0x400
-    data = ReadMemory(link,start,width * height,"RAM")
+    data = bytes.fromhex(link.Command("SCREEN"))
     lines = []
     for y in range(height):
         row = [ c & 0x7F for c in data[y * width:(y + 1) * width] ]
@@ -49,6 +48,13 @@ def ScreenLines(link):
 def InDrive(link,drive,name = None):                                            # (A drive always has something : a directory, / for none.)
     if name is not None and TakenOut(name): name = "/"
     return Text(link.Command("DISK",drive,*([ Name(name) ] if name is not None else []),timeout = 60))
+
+@Command("tape [name | -] [play | stop | rewind]","what tape is in and where it is, or change it, or press a button","media",words = (0,2))
+def TapeCommand(link,storage,words,args):
+    moves = { "stop":"0","play":"1","rewind":"2" }
+    reply = link.Command("TAPE",*[ moves[w] if w in moves else Given(w) for w in words ],timeout = 60).split()
+    state = int(reply[1],16)
+    print("{0}, at {1}%, {2}".format(Text(reply[2]) if len(reply) > 2 else "nothing",int(reply[0],16),"turning" if state & 2 else "PLAY is down" if state else "stopped"))
 
 @Command("cart [name | -]","what cartridge is in, or change it, and restart","media",(0,1))
 def Cart(link,storage,words,args):

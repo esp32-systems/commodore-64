@@ -42,6 +42,8 @@ bool C64GetReal1541(void);
 enum { C64_LOAD_REAL,C64_LOAD_QUICK,C64_LOAD_FLAT_OUT };                            // Its speed : a real one's, or LOAD is quick, or
 void C64Set1541Loading(int how);                                                    // also everything is flat out while it is used
 int C64Get1541Loading(void);
+bool C64IsLoading(void);                                                            // It is to be flat out, for a disk or tape
+void C64TapeChanged(void);                                                          // It is in, or out, or loads in another way
 void C64DiskChanged(void);                                                         // What is in drive 8 is something else
 bool C64Initialise(void);                                                          // Early, for its memory. false if there isn't enough
 void C64SetROMs(const ROMFILE *roms);                                              // Then these, in C64ROM's order, before C64Reset()
@@ -78,6 +80,14 @@ void CARReset(void);
 int CARRead(uint16_t a);                                                            // $DE00-$DFFF, -1 for nothing
 bool CARWrite(uint16_t a,uint8_t d);
 
+//      c64_program.c
+bool PRGRunFile(const char *path);                                                  // Restart, and start whatever it has. On the storage
+bool PRGRun(const uint8_t *data,int size);                                          // The same for a program : a .prg or .p00
+bool PRGCanRun(const char *name);                                                   // Its name's end is one that PRGRunFile() knows
+bool PRGIsStarting(void);                                                           // It is still waiting for BASIC.
+void PRGCancel(void);                                                               // (C64Reset() does.)
+void PRGUpdate(void);                                                               // Once a frame
+
 //      c64_keyboard.c
 void KEYUpdate(void);                                                               // Once a frame
 uint8_t KEYReadA(uint8_t a,uint8_t b);                                              // CIA 1's ports, from what they put out
@@ -85,6 +95,7 @@ uint8_t KEYReadB(uint8_t a,uint8_t b);
 bool KEYRestore(void);
 void KEYType(const char *text);
 bool KEYIsTyping(void);
+bool KEYIsWaiting(void);                                                            // BASIC, or INPUT, wants a key.
 void KEYSetJoystick(int port,uint8_t bits);                                         // 0 port 1, 1 port 2. Clear is pressed
 void KEYHoldJoystick(int port,uint8_t bits);                                        // As well as those. Set is pressed
 void KEYSetMouse(int port,int x,int y,bool left,bool right);                        // After those. -1 for none

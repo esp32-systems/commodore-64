@@ -20,6 +20,7 @@ typedef struct {
     uint8_t *characters;                                                            // 4K
     uint8_t *colour;                                                                // 1K, of 4 bits
     uint8_t portOut,portData,portDirection;                                         // What was last put out, $0001, $0000
+    bool button;                                                                    // One is down on the datasette
 } C64MEMORY;
 
 extern C64MEMORY c64Memory;
@@ -47,11 +48,13 @@ typedef struct {
     void (*write)(uint16_t a,uint8_t d,int left);
     void (*changed)(void);                                                          // The cartridge's lines or bank
     int64_t (*now)(int left);                                                       // The time
+    void (*motor)(bool on,int left);                                                // The datasette's
 } C64CHIPS;
 
 bool MEMInitialise(const C64CHIPS *chips);                                          // false if there isn't the memory
 void MEMReset(void);
 void MEMChanged(void);                                                              // The cartridge has : work out the maps again
+void MEMButton(bool on);                                                            // The datasette's PLAY
 void MEMPortTime(int64_t now);                                                      // Now and then : the port's top bits fade
 uint8_t MEMPort(void);                                                              // What $0001 puts out
 uint8_t MEMPeek(uint16_t a);                                                        // As the 6510 sees it, but the RAM under the chips

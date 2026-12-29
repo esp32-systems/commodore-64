@@ -16,9 +16,11 @@
 //
 
 #include <string.h>
+#include <stdlib.h>
 #include "common_module.h"
 #include "c64_machine.h"
 #include "cia_module.h"
+#include "tape_module.h"
 #include "vic_module.h"
 #include "drives_module.h"
 #include "drive1541_module.h"
@@ -67,14 +69,14 @@ int64_t C64Clock(void) { return clock; }
 /**
  * @return     The cycles the CPU does, in each of the 1MHz clock.
  */
-static inline __attribute__((always_inline)) int _Rate(void) { return (turbo && !D41IsBusy()) ? turboRate : 1; }
+static inline __attribute__((always_inline)) int _Rate(void) { return (turbo && !D41IsBusy() && !TAPTurning()) ? turboRate : 1; }
 
 /**
  * @brief      Turbo : only the CPU is faster, and it has all the time there is. Everything else is as it was.
  */
 void C64SetTurbo(bool on) { turbo = on; }
 bool C64GetTurbo(void) { return turbo; }
-bool KEEPINRAM(C64IsTurbo)(void) { return turbo && !D41IsBusy(); }
+bool KEEPINRAM(C64IsTurbo)(void) { return turbo && !D41IsBusy() && !TAPTurning(); }
 
 /**
  * @brief      After a frame : change turbo's speed for what is left of the time.
@@ -105,6 +107,130 @@ static inline __attribute__((always_inline)) int64_t _Now(int left) {
     if (stepping) return cycleAt[(budget - left - 1) & 15];
     const int done = over + budget - left - 1;
     return clock + ((rate == 1) ? done : done / rate);
+}
+
+// *******************************************************************************************
+//
+//                                  Loading, quicker than a C64 does
+//
+// *******************************************************************************************
+//
+//      A program with its own tape loader waits for each fall of the FLAG line, and has a CIA's timer say how long
+//      it was. Most of its time goes on waiting. So if it is seen to be in a loop that only waits, the tape and the CIAs
+//      go on without the rest of the machine : by a whole number of times round that loop, to just before the
+//      next wave or timer. Then the loader sees what it always would, to the cycle, whichever loader it is.
+//      ahead is how far on they are. Only they have that added to the time.
+//
+//      A loop only waits if it gets back to where it was with every register as it was, and all its instructions are
+//      in waits[] below. It has to look at the FLAG line itself, or have it make an interrupt. If the wave has come since
+//      it looked, it is about to see that, so nothing can be passed over.
+//
+static int64_t ahead = 0,motorTime = 0;
+static int loading1541 = C64_LOAD_FLAT_OUT;
+
+int64_t TAPTime(void) { return ((motorTime > clock) ? motorTime : clock) + ahead; } // (In an instruction, clock is where it began.)
+void TAPButtonChanged(void) { MEMButton(TAPPlayPressed()); }
+
+static int tapeReads = 0,serialReads = 0;                                           // In this frame
+
+/**
+ * @brief      The waves that have come by now.
+ */
+static void KEEPINRAM(_TapeTo)(int64_t now) {
+    while (TAPNext() <= now + ahead) { TAPStep();CIAFlag(&cia1,4); }
+}
+
+#define MOST_LOOP       (10)                                                        // Instructions
+#define MARGIN          (12)                                                        // Cycles left before what happens next
+#define TRY_AGAIN       (20)                                                        // After something that isn't a loop
+
+static struct { bool on;uint16_t pc;uint8_t a,x,y,s,p;int cycles,count;bool looks,looks2,hasTimer; } watch;
+static int64_t watchFrom = 0;
+
+/**
+ * @brief      Is the next instruction one that only looks ? Those are the immediate, page 0 and absolute loads,
+ *             comparisons and logic, those with only registers (but not INX and so on), branches, and JMP.
+ */
+static bool KEEPINRAM(_OnlyLooks)(void) {
+    static const uint32_t waits[8] = {                                              // A bit for each instruction
+        0x01012620,0x01013630,0x00013620,0x00010400,0x01010400,0x01017775,0x00013231,0x00011411
+    };
+    const uint16_t pc = cpu6510.pc;
+    const uint8_t op = MEMPeek(pc);
+    if (!(waits[op >> 5] & (1UL << (op & 31)))) return false;
+    if ((op & 0x0F) < 0x0C || op == 0x4C) return true;
+    const uint16_t a = MEMPeek(pc + 1) | (MEMPeek(pc + 2) << 8);
+    if (a < 0xD000 || a >= 0xE000) return true;
+    if (a == 0xDC0D) { watch.looks = true;return true; }
+    if (a == 0xDD0D) { watch.looks2 = true;return true; }
+    if ((a & 0xFE00) == 0xDC00 && (a & 15) >= 4 && (a & 15) < 12) return false;     // A timer, or a clock
+    if (a < 0xD800) watch.hasTimer = true;                                          // The raster, or a voice : it doesn't go on.
+    return true;
+}
+
+/**
+ * @return     true if the next instruction is to be done by itself, to see if it is part of such a loop
+ */
+static bool KEEPINRAM(_Watch)(void) {
+    if (!TAPGetQuick() || clock < watchFrom || rate != 1) return false;
+    if (!watch.on) {
+        watch.on = true;watch.pc = cpu6510.pc;watch.a = cpu6510.a;watch.x = cpu6510.x;watch.y = cpu6510.y;
+        watch.s = cpu6510.s;watch.p = cpu6510.p;watch.cycles = watch.count = 0;watch.looks = watch.looks2 = watch.hasTimer = false;
+    }
+    const bool interrupt = (cpu6510.lines & M65_LINE_NMI) || ((cpu6510.lines & M65_LINE_IRQ) && !(cpu6510.p & M65_P_I));
+    if (interrupt || cpu6510.jammed || watch.count == MOST_LOOP || !_OnlyLooks()) { watch.on = false;watchFrom = clock + TRY_AGAIN;return false; }
+    return true;
+}
+
+/**
+ * @brief      It has been done. If it is back where it began, go on to the next thing that happens.
+ */
+static void KEEPINRAM(_Watched)(int cycles) {
+    watch.cycles += cycles;watch.count++;
+    if (cpu6510.pc != watch.pc || cpu6510.a != watch.a || cpu6510.x != watch.x || cpu6510.y != watch.y ||
+        cpu6510.s != watch.s || cpu6510.p != watch.p) return;
+    watch.on = false;
+    const bool interrupts = (cia1.mask & 0x10) && !(cpu6510.p & M65_P_I);
+    if (!(watch.looks && !watch.hasTimer) && !interrupts) { watchFrom = clock + TRY_AGAIN;return; }
+    if ((watch.looks && (cia1.flags & 0x1F)) || (watch.looks2 && (cia2.flags & 0x1F))) return; // It has yet to see what has just come.
+    int64_t next = CIANextAny();
+    if (TAPNext() < next) next = TAPNext();
+    const int64_t left = next - ahead - clock - MARGIN;
+    if (left > watch.cycles) ahead += left / watch.cycles * watch.cycles; else watchFrom = clock + MARGIN;
+}
+
+//
+//      What the SID has been told, to know if anything is playing. A loader that plays music is left at its own speed.
+//
+static uint8_t heard[32];
+static int volumes = 0;                                                             // Written in this frame : samples
+static int quietFor = 0,serialFor = 0,tapeFor = 0;                                  // Frames
+
+static void _Heard(int reg,uint8_t d) { heard[reg] = d;if (reg == 0x18) volumes++; }
+
+static bool _IsPlaying(void) {
+    if (volumes > 4) return true;
+    if ((heard[0x18] & 15) == 0) return false;
+    for (int v = 0;v < 21;v += 7) if ((heard[v + 4] & 1) && (heard[v + 4] & 0xF0) && !(heard[v + 4] & 8) && (heard[v] | heard[v + 1])) return true;
+    return false;
+}
+
+#define ENOUGH_READS    (20)                                                        // In a frame, for it to be loading
+#define SOON            (15)                                                        // Frames that a pause in it can last
+
+static void _LoadingFrame(void) {
+    serialFor = (serialReads >= ENOUGH_READS) ? SOON : (serialFor > 0) ? serialFor - 1 : 0;
+    tapeFor = (tapeReads >= ENOUGH_READS) ? SOON : (tapeFor > 0) ? tapeFor - 1 : 0;
+    quietFor = _IsPlaying() ? 0 : quietFor + 1;
+    serialReads = tapeReads = volumes = 0;
+}
+
+/**
+ * @return     true if it should be flat out, as a program is waiting for a disk or a tape
+ */
+bool C64IsLoading(void) {
+    if (TAPTurning() && TAPGetQuick() && tapeFor > 0) return true;
+    return loading1541 == C64_LOAD_FLAT_OUT && D41IsBusy() && serialFor > 0 && quietFor > SOON;
 }
 
 // *******************************************************************************************
@@ -216,7 +342,6 @@ static bool real1541 = true;
 #define C64_K_LOAD_DONE   (C64_K_LOAD_LOOP + 0x35)                                      // and after it
 #define C64_K_JAM         (0x02)
 
-static int loading1541 = C64_LOAD_QUICK;
 void C64Set1541Loading(int how) { loading1541 = how; }
 int C64Get1541Loading(void) { return loading1541; }
 
@@ -249,24 +374,105 @@ static bool _QuickLoad(void) {
     return true;
 }
 
+//
+//      LOAD from a tape. The KERNAL gets ready to read a block, and turns the motor on. Instead of its waiting for
+//      that and then for the waves, the block is copied, and the KERNAL goes on in the interrupt that would have read the
+//      last one. There it adds up the block itself, which has to take as long as it does : Cyberload's block has a new
+//      interrupt's address in it, and a timer runs out while it is being added up.
+//
+//      What the KERNAL keeps in page 0 is left as it would be, with how much longer than usual it found the waves ($B0),
+//      as some loaders use that. PLAY is pressed when it looks at the button, and it doesn't stop to show what it has FOUND.
+//
+#define C64_K_TAPE_WAIT   (0xF8B3)                                                    // The motor is on. It waits a third of a second,
+#define C64_K_TAPE_LOOP   (0xF8BE)                                                    // then waits here, and interrupts read it.
+#define C64_K_TAPE_ENDED  (0xFB6B)                                                    // It has all been read : add it up, and RTI
+#define C64_K_TAPE_DONE   (0xFC93)                                                    // Puts the interrupts and screen back
+#define C64_K_TAPE_IRQ    (0xF92C)                                                    // The interrupt that reads (not the ones that write)
+#define C64_K_BUTTON      (0xF82E)                                                    // Is PLAY pressed ?
+#define C64_K_FOUND       (0xE4E0)                                                    // FOUND was shown : wait for a key, or 8 seconds
+#define C64_K_RTS         (0xE4EB)
+#define MOST_BLOCK        (0x10000)
+
+static bool _QuickTape(void) {
+    const uint8_t *z = c64Memory.ram;
+    if ((z[0x314] | (z[0x315] << 8)) != C64_K_TAPE_IRQ) return false;
+    const int start = z[0xC1] | (z[0xC2] << 8),size = (z[0xAE] | (z[0xAF] << 8)) - start;
+    if (size <= 0) return false;
+    uint8_t *data = malloc(MOST_BLOCK);                                             // (External memory, on the board)
+    if (data == NULL) return false;
+    const bool ok = TAPReadBlock(data,MOST_BLOCK,size) != 0;
+    if (ok) {
+        bool same = true;
+        int check = 0;
+        for (int i = 0;i < size;i++) {
+            check ^= data[i];
+            if (z[0x93] == 0) MEMStore(start + i,data[i]); else same = same && MEMPeek(start + i) == data[i];
+        }
+        if (!same) MEMPoke(0x90,z[0x90] | 0x10);
+        MEMPoke(0xAC,z[0xAE]);MEMPoke(0xAD,z[0xAF]);                                // It has looked at all of it,
+        MEMPoke(0xBD,check);MEMPoke(0xBF,check);                    // and the last byte was the check, which was right.
+        MEMPoke(0xD7,__builtin_parity(check) ^ 1);MEMPoke(0xB4,0x81);MEMPoke(0x2A3,0x90);
+        MEMPoke(0xBE,0);MEMPoke(0xA7,0);MEMPoke(0xAA,0x80);
+        const int both = TAPShortWave() * 19 / 8 / 4;                               // A short wave and a medium, as it times them
+        MEMPoke(0xB0,(both - 218) / 5);MEMPoke(0x92,0);
+    }
+    free(data);
+    return ok;
+}
+
+static void _SetA(uint8_t a) {
+    cpu6510.a = a;cpu6510.p = (cpu6510.p & ~(M65_P_Z | M65_P_N)) | (a & M65_P_N) | (a == 0 ? M65_P_Z : 0);
+}
+
 /**
- * @brief      The CPU has jammed at LOAD's loop.
+ * @brief      The CPU has jammed where LOAD is caught.
  */
 static bool _LoadTrapped(void) {
-    if (cpu6510.pc != C64_K_LOAD_LOOP || MEMPeek(cpu6510.pc) != C64_K_JAM) return false;
+    const uint16_t pc = cpu6510.pc;
+    if (pc < 0xE000 || MEMPeek(pc) != C64_K_JAM) return false;
+    switch (pc) {
+        case C64_K_LOAD_LOOP:
+            if (loading1541 != C64_LOAD_REAL && _QuickLoad()) cpu6510.pc = C64_K_LOAD_DONE;
+            else { _SetA(0xFD);cpu6510.pc += 2; }                                   // LDA #$FD, which was there
+            break;
+        case C64_K_BUTTON:                                                          // LDA #$10
+            if (!TAPPlayPressed()) TAPPlay(true);
+            _SetA(0x10);cpu6510.pc += 2;break;
+        case C64_K_TAPE_WAIT:                                                       // LDX #$FF
+            if (_QuickTape()) {
+                static const uint8_t stack[] = { C64_K_TAPE_LOOP >> 8,C64_K_TAPE_LOOP & 0xFF,0x23,0xFF,0xFF,0xFF,
+                                                 (C64_K_TAPE_ENDED - 1) >> 8,(C64_K_TAPE_ENDED - 1) & 0xFF };
+                for (unsigned i = 0;i < sizeof(stack);i++) c64Memory.ram[0x100 + cpu6510.s--] = stack[i];
+                cpu6510.p |= M65_P_I;cpu6510.pc = C64_K_TAPE_DONE;                  // As if in the last interrupt, which calls that
+            } else { const uint8_t a = cpu6510.a;_SetA(0xFF);cpu6510.a = a;cpu6510.x = 0xFF;cpu6510.pc += 2; }
+            break;
+        case C64_K_FOUND:                                                           // ADC #$02
+            cpu6510.pc = C64_K_RTS;
+            break;
+        default:
+            return false;
+    }
     cpu6510.jammed = false;
-    if (loading1541 != C64_LOAD_REAL && _QuickLoad()) { cpu6510.pc = C64_K_LOAD_DONE;return true; }
-    cpu6510.a = 0xFD;cpu6510.pc += 2;                                                   // LDA #$FD, which was there
-    cpu6510.p = (cpu6510.p & ~M65_P_Z) | M65_P_N;
     return true;
 }
 
 /**
- * @brief      Have it jam there, if there is a 1541, and it is the KERNAL that this knows.
+ * @brief      Have it jam in one place in the KERNAL, if it is the KERNAL that this knows.
  */
-static void _CatchLoad(bool on) {
-    uint8_t *const p = &c64Memory.kernal[C64_K_LOAD_LOOP - 0xE000];
-    if (p[1] == 0xFD && p[2] == 0x25 && p[3] == 0x90) p[0] = on ? C64_K_JAM : 0xA9;
+static void _Catch(uint16_t at,uint8_t first,uint8_t second,uint8_t third,bool on) {
+    uint8_t *const p = &c64Memory.kernal[at - 0xE000];
+    if (p[1] == second && p[2] == third && (p[0] == first || p[0] == C64_K_JAM)) p[0] = on ? C64_K_JAM : first;
+}
+static void _CatchLoad(bool on) { _Catch(C64_K_LOAD_LOOP,0xA9,0xFD,0x25,on); }
+
+/**
+ * @brief      A tape has been put in or taken out, or how they load has changed.
+ */
+void C64TapeChanged(void) {
+    const bool present = TAPWhere()[0] != '\0',quick = present && (TAPGetQuick() || !TAPHasWaves()); // (A .t64 has no waves.)
+    _Catch(C64_K_BUTTON,0xA9,0x10,0x24,present);
+    _Catch(C64_K_TAPE_WAIT,0xA2,0xFF,0xA0,quick);
+    _Catch(C64_K_FOUND,0x69,0x02,0xA4,quick);
 }
 
 /**
@@ -320,8 +526,12 @@ static uint8_t KEEPINRAM(_ReadChip)(uint16_t a,int left) {
             return _ReadVIC(a,left);
         case 8: case 9: case 10: case 11:
             return c64Memory.colour[a & 0x3FF] | 0xF0;
-        case 12:    return CIARead(&cia1,a,_Now(left));
-        case 13:    accessTime = _Now(left);return CIARead(&cia2,a,accessTime);
+        case 12:
+            if ((a & 15) == 13) { tapeReads++;_TapeTo(_Now(left)); }
+            return CIARead(&cia1,a,_Now(left) + ahead);
+        case 13:
+            if ((a & 15) == 0) serialReads++;
+            accessTime = _Now(left);return CIARead(&cia2,a,accessTime + ahead);
         case 14: case 15:
             if (c64Cartridge.present) { const int d = CARRead(a);if (d >= 0) return d; }
             break;
@@ -347,18 +557,21 @@ static void KEEPINRAM(_WriteChip)(uint16_t a,uint8_t d,int left) {
             // Fall through
             __attribute__((fallthrough));
         case 4: case 5: case 6: case 7:
+            _Heard(a & 0x1F,d);
             SIDWriteAt(a,d,_Now(left));break;
         case 8: case 9: case 10: case 11:
             c64Memory.colour[a & 0x3FF] = d & 15;break;
-        case 12:    keysTime = _Now(left);CIAWrite(&cia1,a,d,keysTime);_Stop();break;
-        case 13:    accessTime = _Now(left);CIAWrite(&cia2,a,d,accessTime);_Stop();break;
+        case 12:    keysTime = _Now(left);CIAWrite(&cia1,a,d,keysTime + ahead);_Stop();break;
+        case 13:    accessTime = _Now(left);CIAWrite(&cia2,a,d,accessTime + ahead);_Stop();break;
     }
 }
 
 uint8_t C64ReadIO(uint16_t a) { return _ReadChip(a,0); }
 void C64WriteIO(uint16_t a,uint8_t d) { _WriteChip(a,d,0); }
 
-static const C64CHIPS chips = { _ReadChip,_WriteChip,_Changed,_Now };
+static void _Motor(bool on,int left) { motorTime = _Now(left);TAPMotor(on);_Stop(); }
+
+static const C64CHIPS chips = { _ReadChip,_WriteChip,_Changed,_Now,_Motor };
 
 // *******************************************************************************************
 //
@@ -423,7 +636,16 @@ static void KEEPINRAM(_RunTo)(int64_t to) {
     while (clock < to) {
         while (stopCount != 0 && stops[0].to <= clock) { stopCount--;memmove(stops,stops + 1,stopCount * sizeof(STOP)); }
         int64_t next = CIANext();
-        if (next <= clock) { CIARun(clock);continue; }
+        if (next != CIA_NEVER) next -= ahead;
+        if (next <= clock) { CIARun(clock + ahead);continue; }
+        const bool turning = TAPTurning();
+        if (turning) {
+            const int64_t falls = TAPNext() - ahead;
+            if (falls <= clock) { _TapeTo(clock);continue; }
+            if (falls < next) next = falls;
+        }
+        const bool watching = turning && _Watch();
+        if (watching && next > clock + 1) next = clock + 1;                         // An instruction at a time
         if (next > to) next = to;
         if (stopCount != 0 && next > stops[0].from - INSTRUCTION) {
             if (rate != 1) {                                                        // (Not so exact, in turbo.)
@@ -441,6 +663,7 @@ static void KEEPINRAM(_RunTo)(int64_t to) {
         #endif
         running = false;
         if (__builtin_expect(cpu6510.jammed,0) && !_LoadTrapped()) _Trapped();                         // (The KERNAL wants a drive.)
+        if (watching) _Watched(used);
         C64GetStatistics()->cycles += used;
         const int total = over + used;
         if (stepping) { stepping = false;if (used > 0) clock = cycleAt[(used - 1) & 15] + 1; }
@@ -449,7 +672,7 @@ static void KEEPINRAM(_RunTo)(int64_t to) {
         if (now != rate) { rate = now;over = 0; }
         static const uint8_t sooner[8] = { 0,1,VECTOR_SOONER,0,0 };                 // (By M65_LAST_xx)
         between = used > 0;
-        CIARunAfter(clock,between ? sooner[cpu6510.last & 7] : 0);
+        CIARunAfter(clock + ahead,between ? sooner[cpu6510.last & 7] : 0);
         between = false;
     }
 }
@@ -537,7 +760,7 @@ int C64GetHertz(void) { return hertz; }
  */
 void KEEPINRAM(C64RunFrame)(bool draw) {
     static bool wasRestore = false;
-    KEYUpdate();
+    PRGUpdate();KEYUpdate();
     keysTime = clock;_KeysChanged();
     if (KEYRestore() && !wasRestore) C64PressNMI();
     wasRestore = KEYRestore();
@@ -569,7 +792,7 @@ void KEEPINRAM(C64RunFrame)(bool draw) {
         lineStart += C64_LINE;
     }
     CIAFrame(&cia1);CIAFrame(&cia2);
-    D41Update();
+    D41Update();_LoadingFrame();
     SIDAdvance(clock);
     VIDEndFrame();
 }
@@ -580,12 +803,13 @@ void C64Reset(void) {
     if (C64_LINES != timings[hertz == 60].lines) { c64Timing = timings[hertz == 60];VIDRedraw(); }
     D41SetClock(C64_CLOCK);SIDSetClock(C64_CLOCK);
     SIDReset(clock);
+    PRGCancel();TAPReset(C64_CLOCK);motorTime = clock;
     CIAReset(&cia1);CIAReset(&cia2);
     vic.cycles = C64_LINE;vic.lines = C64_LINES;vic.ends = SPRITES_AT + c64Timing.sprites;
     VICReset();
     CARReset();MEMReset();
     for (int i = 0;i < MEM_CHIP_CODE;i++) MEMSetChipCode(i,0);
-    DRVReset();accessTime = clock;_Look1541();
+    DRVReset();accessTime = clock;_Look1541();C64TapeChanged();
     CPUReset6510();
     #ifdef CPU_DEBUGGER
     DBGAfterReset();

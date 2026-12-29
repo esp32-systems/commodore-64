@@ -21,6 +21,7 @@
 #endif
 
 #define SEEN_US         (16000)                                                     // Faster than real : drawn this often,
+#define LOADING_US      (100000)                                                    // but this often when it is loading
 #define TURBO_PERCENT   (95)                                                        // Of a frame, for turbo. The rest is USB and so on
 #define LATE_US         (40000)                                                     // and when late, this often
 
@@ -79,11 +80,11 @@ bool C64Update(void) {
     if (paused && framesLeft == 0) return false;
     const uint64_t now = COMClockMicroseconds();
     bool draw = true;
-    static bool wasDrive = false;                                                   // Flat out while the 1541 is used, if that is wanted
-    const bool isDrive = C64Get1541Loading() == C64_LOAD_FLAT_OUT && D41IsBusy();
-    if (wasDrive && !isDrive) _StartAgain();
-    wasDrive = isDrive;
-    const int times = isDrive ? 0 : speed;
+    static bool wasLoading = false;                                                 // Flat out while a program loads, if that is wanted
+    const bool isLoading = C64IsLoading();
+    if (wasLoading && !isLoading) _StartAgain();
+    wasLoading = isLoading;
+    const int times = isLoading ? 0 : speed;
     if (times != 0) {
         const uint64_t frameTime = C64_FRAME * 1000000ULL / C64_CLOCK;
         uint64_t due = startTime + framesSince * C64_FRAME * 1000000ULL / C64_CLOCK / times;
@@ -92,7 +93,7 @@ bool C64Update(void) {
         _KeepInStep(due,frameTime);
         draw = now - due < frameTime || now - lastDrawn >= LATE_US;
     }
-    if (times != 1) draw = now - lastDrawn >= SEEN_US;
+    if (times != 1) draw = now - lastDrawn >= (isLoading ? LOADING_US : SEEN_US);
     if (!VIDReady()) draw = false;                      // The machine never waits for the picture.
     if (drawNext) { drawNext = false;draw = true; }
     #ifdef CPU_DEBUGGER

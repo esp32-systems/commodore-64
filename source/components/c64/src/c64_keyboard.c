@@ -87,6 +87,8 @@ static const uint8_t typeSpecial[][2] = {                                       
     { 0x1D,0x02 },{ 0x9D,0x02|SHIFTED },{ 0x85,0x04 },{ 0x86,0x05 },{ 0x87,0x06 },{ 0x88,0x03 },
 };
 
+#define KEY_LOOP        (0xE5CD)                                                    // Where the KERNAL waits for one
+#define KEY_LOOP_END    (0xE5D6)
 #define TYPE_FRAMES     (3)                                                         // A key is down, then up for 2
 
 static char typing[1024];
@@ -102,6 +104,14 @@ void KEYType(const char *text) {
 }
 bool KEYIsTyping(void) { return typeAt >= 0; }
 
+/**
+ * @return     true if the 6510 is in the KERNAL's loop that waits for a key, with the cursor on. $CC, that says if the cursor
+ *             is, isn't enough : it is 0 as the memory is tested, and some games' loaders leave it so.
+ */
+bool KEYIsWaiting(void) {
+    return c64Memory.ram[0xCC] == 0 && cpu6510.pc >= KEY_LOOP && cpu6510.pc < KEY_LOOP_END && (MEMPort() & 2);
+}
+
 static void _Press(int at) {
     matrix[at >> 4] &= ~(1 << (at & 7));
     if (at & SHIFTED) matrix[RIGHT_SHIFT >> 4] &= ~(1 << (RIGHT_SHIFT & 7));
@@ -112,8 +122,8 @@ static void _PressTyped(void) {
     uint8_t c = typing[typeAt];
     if (c == '\0') { typeAt = -1;return; }
     if (typeFrame == 0 && typeAt > 0 && typing[typeAt - 1] == '\n' && typeWait < TYPE_WAIT) {
-        const bool ready = c64Memory.ram[0xCC] == 0 && c64Memory.ram[0xC6] == 0;    // A new line : BASIC must want it.
-        typeWait = ready ? typeWait + 1 : 0;
+        if (c64Memory.ram[0xCC] != 0 || c64Memory.ram[0xC6] != 0) typeWait = 0;     // A new line : BASIC must want it.
+        else if (KEYIsWaiting()) typeWait++;
         return;
     }
     typeWait = 0;

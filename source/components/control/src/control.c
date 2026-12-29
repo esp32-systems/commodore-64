@@ -40,6 +40,10 @@
 //      TURBO [<n>]                 OK <n> : 0 or 1
 //      TYPE <text>                 Type it, as the C64 has its keys
 //      CARTRIDGE [<name>]          OK <name> : what is in, or put one in, or - for none. Then RESET
+//      TAPE [<name>] [0-2]         OK <percent> <1 PLAY is down, 2 turning> <name> : the tape, or put one in, or - for
+//                                  none. 0 is STOP, 1 PLAY and 2 rewinds it
+//      START <file>                Restart, and start whatever it has : a program, tape, disk or cartridge
+//      SCREEN                      OK <data> : the screen, 1000 bytes, as the VIC sees it
 //      DISK <unit> [<name>]        OK <name> : what is in a drive (8 to B) : an image, or a directory
 //      1541                        OK <n> : its half track, 100 motor, 200 asleep, 400 there is one, and its PC
 //      PAUSE, RESUME               Stop and start the C64
@@ -65,12 +69,15 @@
 #include "hid_module_local.h"
 #include "c64_machine.h"
 #include "drives_module.h"
+#include "tape_module.h"
 #include "drive1541_module.h"
 #include "network_module.h"
 #include "keyboard_module.h"
 #include "sound_module.h"
 #include "storage_module.h"
 #include "display_module.h"
+#include "cia_module.h"
+#include "vic_module.h"
 
 #define VERSION         (1)
 #define MAX_REPORT      (512)                                                       // and a USB report
@@ -441,6 +448,32 @@ static void _Cartridge(void) {
     _AddHex((const uint8_t *)CARWhere(),strlen(CARWhere()));
 }
 
+static void _Tape(void) {
+    char name[FS_MAXFILENAMESIZE+1];
+    uint32_t n;
+    const int last = argumentCount - 1;
+    const bool moves = argumentCount > 1 && strlen(arguments[last]) == 1;           // 0-2 : a name has two digits or more
+    if (argumentCount > (moves ? 2 : 1)) {
+        if (!_Name(1,name) || !TAPInsert((strcmp(name,"-") == 0) ? "" : name)) { C64TapeChanged();_Error("open",0);return; }
+        C64TapeChanged();
+    }
+    if (moves && _Number(last,&n)) { if (n == 2) TAPRewind(); else TAPPlay(n == 1); }
+    _Reply("OK");_AddText(" %X",TAPPosition());_AddText(" %X ",(TAPPlayPressed() ? 1 : 0) | (TAPTurning() ? 2 : 0));
+    _AddHex((const uint8_t *)TAPWhere(),strlen(TAPWhere()));
+}
+
+static void _Start(void) {
+    char name[FS_MAXFILENAMESIZE+1];
+    if (!_Name(1,name) || !PRGRunFile(name)) { _Error("open",0);return; }
+    _Reply("OK");
+}
+
+static void _Screen(void) {
+    const int at = (~CIAOutA(&cia2) & 3) * 0x4000 + (vic.reg[0x18] >> 4) * 0x400;
+    _Reply("OK ");
+    _AddHex(c64Memory.ram + at,1000);
+}
+
 static void _Statistics(void) {
     const C64STATISTICS *s = C64GetStatistics();
     snprintf(reply,LINE_SIZE,"OK %llX %llX %llX %X %X %X",(unsigned long long)COMClockMicroseconds(),
@@ -547,6 +580,9 @@ static void _Execute(void) {
     else if (strcmp(word,"NMI") == 0) { C64PressNMI();_Reply("OK"); }
     else if (strcmp(word,"RESET") == 0) { C64Reset();_Reply("OK"); }
     else if (strcmp(word,"DISK") == 0) _Disk();
+    else if (strcmp(word,"TAPE") == 0) _Tape();
+    else if (strcmp(word,"START") == 0) _Start();
+    else if (strcmp(word,"SCREEN") == 0) _Screen();
     else if (strcmp(word,"CARTRIDGE") == 0) _Cartridge();
     else if (strcmp(word,"1541") == 0) { _Reply("OK");_AddText(" %X",D41Position()); }
     else if (strcmp(word,"PAUSE") == 0) { C64Pause(true);C64DrawNextFrame();_Reply("OK"); }

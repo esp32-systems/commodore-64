@@ -96,6 +96,7 @@ bool MEMInitialise(const C64CHIPS *c) {
 //
 #define PORT_UP         (0x17)                                                      // Pulled up : the PLA's three, and no cassette button
 #define PORT_MOTOR      (0x20)                                                      // This one is pulled down.
+#define PORT_BUTTON     (0x10)                                                      // Low if PLAY is down
 #define PORT_FADES      (0xC0)
 #define FADE_TIME       (350000)                                                    // Cycles
 
@@ -110,6 +111,7 @@ static void _ShowPort(void) {
     const uint8_t d = c64Memory.portDirection;
     uint8_t in = c64Memory.portOut | PORT_UP;                                       // (Bit 3 keeps what was put out.)
     if (!(d & PORT_MOTOR)) in &= ~PORT_MOTOR;
+    if (c64Memory.button) in &= ~PORT_BUTTON;
     c64Memory.ram[0] = d;c64Memory.ram[1] = (c64Memory.portData & d) | (in & ~d);
 }
 
@@ -122,7 +124,10 @@ static void KEEPINRAM(_WritePort)(uint16_t a,uint8_t d,int left) {
     if (~c64Memory.portDirection & ~inputs & c64Memory.portOut & PORT_FADES) fadesAt = chips->now(left) + FADE_TIME; // It is let go.
     _ShowPort();
     if ((MEMPort() ^ was) & 7) _Select();
+    if ((MEMPort() ^ was) & PORT_MOTOR) chips->motor(!(MEMPort() & PORT_MOTOR),left);
 }
+
+void MEMButton(bool on) { c64Memory.button = on;_ShowPort(); }
 
 void KEEPINRAM(MEMPortTime)(int64_t now) {
     if (now < fadesAt) return;
@@ -186,6 +191,7 @@ void KEEPINRAM(MEMChanged)(void) {
 void MEMReset(void) {
     c64Memory.portDirection = 0;c64Memory.portData = 0;c64Memory.portOut = 0;fadesAt = INT64_MAX;
     _ShowPort();MEMChanged();
+    chips->motor(false,0);
 }
 
 // *******************************************************************************************
