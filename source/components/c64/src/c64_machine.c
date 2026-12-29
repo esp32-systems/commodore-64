@@ -409,6 +409,10 @@ static bool _QuickTape(void) {
             if (z[0x93] == 0) MEMStore(start + i,data[i]); else same = same && MEMPeek(start + i) == data[i];
         }
         if (!same) MEMPoke(0x90,z[0x90] | 0x10);
+        if (!TAPHasWaves()) {                                                       // A .t64's can go under the BASIC ROM, and the
+            check = 0;                                                              // KERNAL will add up what it sees there.
+            for (int i = 0;i < size;i++) check ^= MEMPeek(start + i);
+        }
         MEMPoke(0xAC,z[0xAE]);MEMPoke(0xAD,z[0xAF]);                                // It has looked at all of it,
         MEMPoke(0xBD,check);MEMPoke(0xBF,check);                    // and the last byte was the check, which was right.
         MEMPoke(0xD7,__builtin_parity(check) ^ 1);MEMPoke(0xB4,0x81);MEMPoke(0x2A3,0x90);
