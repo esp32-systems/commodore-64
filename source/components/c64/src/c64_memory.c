@@ -260,8 +260,8 @@ static __attribute__((noinline)) uint8_t _FetchChip(uint16_t a,int cycles) {
 #define M65_CPU                     cpu6510
 #define M65_NAME(n)                 CPU##n##6510
 #define M65_READ(a,left)            _Read(a,left)
-#define M65_WRITE(a,d,left)         _Write(a,d,left)
-#define M65_WRITE_RMW(a,o,d,left)   _WriteBoth(a,o,d,left)
+#define M65_WRITE(a,d,left)         { cpu6510.pc = pc;_Write(a,d,left); }          // (The VIC can fetch the next opcode)
+#define M65_WRITE_RMW(a,o,d,left)   { cpu6510.pc = pc;_WriteBoth(a,o,d,left); }
 #define M65_FETCH(a)                (*(uint8_t *)(map->code[(a) >> 10] + (a)))
 #include "m65_execute.h"
 

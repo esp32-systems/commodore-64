@@ -277,7 +277,7 @@ bool esp_lcd_panel_lt8912b_is_ready(esp_lcd_panel_t *panel);
     }
 
 /**
- * @brief Video timing configuration structure (1280x720 50Hz) : 80MHz / (2112 x 756) = 50.104Hz, and a PAL C128's is
+ * @brief Video timing configuration structure (1280x720 50Hz) : 80MHz / (2112 x 756) = 50.104Hz, and a PAL C64's is
  *        50.125Hz. HDMI's own needs 74.25MHz, which this version of the chip can't make. The parts of a line are all
  *        multiples of 32, as the DSI link counts them in its own clocks, 75 to 32 of these, and rounds what isn't whole.
  */

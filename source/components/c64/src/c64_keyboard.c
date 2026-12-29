@@ -89,7 +89,7 @@ static const uint8_t typeSpecial[][2] = {                                       
 
 #define TYPE_FRAMES     (3)                                                         // A key is down, then up for 2
 
-static char typing[512];
+static char typing[1024];
 #define TYPE_WAIT       (10)                                                        // Frames the cursor must have been there
 static int typeAt = -1,typeFrame = 0,typeWait = 0;                                  // -1 : not typing
 

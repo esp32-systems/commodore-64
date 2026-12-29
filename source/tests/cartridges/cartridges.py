@@ -3,7 +3,7 @@
 # *******************************************************************************************
 #
 #       Name :      cartridges.py
-#       Purpose :   Tries every type of banked cartridge, and a function ROM, against VICE.
+#       Purpose :   Tries every type of banked cartridge against VICE.
 #       Date :      26th December 2026
 #       Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 #
@@ -12,10 +12,10 @@
 #
 #       cartridges.py <roms> [name ...]
 #
-#       roms is the directory with the C128's ROMs. It makes a small cartridge of each type, with 64tass. Each bank of
+#       roms is the directory with the C64's ROMs. It makes a small cartridge of each type, with 64tass. Each bank of
 #       it knows its number. Its program writes to the cartridge's registers, and after each shows what is at $8000,
 #       $A000 and $E000, then an EasyFlash's RAM, and how many NMIs there were. The same file is run here and in VICE
-#       (VICE is the directory with x64sc and x128, and VICEDATA its ROMs), and the two pictures are compared.
+#       (VICE is the directory with x64sc, and VICEDATA its ROMs), and the two pictures are compared.
 #
 #       What is in RAM as it starts, and what is read where there is nothing, are shown as they are, and are
 #       different : final3 (one number), action (two) and easy (its RAM until it is written, and one number).
@@ -24,7 +24,7 @@ import concurrent.futures,os,struct,subprocess,sys,tempfile
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-C128 = os.path.join(HERE,"../../../build/c64")
+C64 = os.path.join(HERE,"../../../build/c64")
 VICE = os.environ.get("VICE","/usr/bin");DATA = os.environ.get("VICEDATA","/usr/share/vice")
 ENV = dict(os.environ,SDL_VIDEODRIVER = "dummy",SDL_AUDIODRIVER = "dummy")
 MAYDIFFER = ("final3","action","easy")
@@ -202,7 +202,7 @@ def Run(name,vice,ours,frames,typing = None):
     v,o = os.path.join(work,name + "-vice.png"),os.path.join(work,name + "-ours.ppm")
     subprocess.run([os.path.join(VICE,vice[0]),"-default","-directory",DATA,"-console","-sounddev","dummy","-warp"] + vice[1:] + [v],
                    env = ENV,capture_output = True,timeout = 100)
-    subprocess.run([C128,"-storage",work,"-headless","-speed","0","-cart",ours,"-frames",str(frames),"-screenshot",o] +
+    subprocess.run([C64,"-storage",work,"-headless","-speed","0","-cart",ours,"-frames",str(frames),"-screenshot",o] +
                    (["-type",typing] if typing else []),env = ENV,capture_output = True,timeout = 100)
     return v,o
 
@@ -215,18 +215,11 @@ def Try(name):
     if v.size == o.size and v.tobytes() == o.tobytes(): return name,"same"
     return name,"different, as is known : look at them" if name in MAYDIFFER else "DIFFERENT"
 
-def Function():                                                                 # A C128's own : to be looked at
-    subprocess.run(["64tass","-q","-b","-o",os.path.join(work,"function.bin"),os.path.join(HERE,"function.asm")],check = True)
-    typing = "".join("bank{0}:?peek(32784),peek(49170)\n".format(n) for n in (8,12,13,14))
-    Run("function",["x128","-40col","-cartfrom",os.path.join(work,"function.bin"),"-keybuf",typing,"-limitcycles","24000000","-exitscreenshotvicii"],
-        "/function.bin",1100,typing.replace("\n","\\n"))
-    return "function","look at them"
-
 if len(sys.argv) < 2: sys.exit("cartridges.py <roms> [name ...]")
-os.mkdir(os.path.join(work,"commodore-64"));os.symlink(os.path.abspath(sys.argv[1]),os.path.join(work,"systems/roms/commodore-64"))
+os.makedirs(os.path.join(work,"systems/roms"));os.symlink(os.path.abspath(sys.argv[1]),os.path.join(work,"systems/roms/commodore-64"))
 names = sys.argv[2:] or list(T)
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
-    results = list(pool.map(Try,names)) + ([] if sys.argv[2:] else [Function()])
+    results = list(pool.map(Try,names))
 for name,result in results: print("{0:<10}{1}".format(name,result))
 print("The pictures are in",work)
 sys.exit(any(r in ("DIFFERENT","didn't run") for n,r in results))

@@ -19,7 +19,11 @@ import concurrent.futures,os,subprocess,sys,tempfile,time
 HERE = os.path.dirname(os.path.abspath(__file__))
 C64 = os.path.join(HERE,"../../../build/c64")
 VICE = "/aux/builds/svn-mirror/vice"
-MODEL = "6569"
+NTSC = "-ntsc" in sys.argv                                                       # A 6567R8, not a 6569
+if NTSC: sys.argv.remove("-ntsc")
+MODEL = "6567" if NTSC else "6569"
+MORE = 2 if NTSC else 0                                                      # Cycles in a line, more than 63
+HERE = ["-ntsc"] if NTSC else ["-pal"]
 RESULTS = 0x6000
 
 def Timer(base,latch): return f"""
@@ -40,7 +44,7 @@ def Get(*addresses):                                                        # On
     return s
 def StartA(latch,control): return Timer("$dc00",latch) + Set("$dc0e",control)
 FREE = Timer("$dd00",0xFFFF) + Set("$dd0e","$11")
-def Line(n): return f"    ldx #{n - 0x13}\n-   #delay 58\n    dex\n    bne -\n"  # On to a line, from $13, and a few cycles
+def Line(n): return f"    ldx #{n - 0x13}\n-   #delay 58+more\n    dex\n    bne -\n"  # On to a line, from $13, and a few cycles
 def Sprites(which,line):
     return Set("$d015",which) + f"    lda #{line}\n" + "".join(f"    sta $d0{i * 2 + 1:02x}\n" for i in range(8))
 def Irq(source): return source + "    cli\n"
@@ -90,7 +94,7 @@ TESTS = [                                                                   # Na
     ("Flags read as an interrupt comes",40,BLANK,FREE + Timer("$dc00",25) + Set("$dc0d","$81") + Set("$dc0e","$19") + "    cli\n","    lda $dc0d\n" + IRQGET),
     ("The raster, $D012",70,BLANK,Line(0x20),Get("$d012")),
     ("The raster's bit 8",70,BLANK,Line(0xFF),Get("$d011")),
-    ("The last line : $D012",70,BLANK,Line(0xF0) + "    ldx #71\n-   #delay 58\n    dex\n    bne -\n",Get("$d012")),
+    ("The last line : $D012",70,BLANK,Line(0xF0) + "    ldx #71\n-   #delay 58+more\n    dex\n    bne -\n",Get("$d012")),
     ("Raster interrupt's flag",70,BLANK,Set("$d012","$22") + Set("$d019","$ff") + Line(0x21),Get("$d019")),
     ("Raster interrupt : when",70,BLANK,FREE + Set("$d012","$22") + Set("$d019","$ff") + Set("$d01a",1) + Line(0x21) + "    cli\n",IRQGET),
     ("Bad line : the cycles taken",70,SCREEN,FREE + Line(0x32),Get("$dd04","$dd04","$dd04")),
@@ -114,7 +118,7 @@ TESTS = [                                                                   # Na
     ("Sprites hit each other : when",70,SCREEN,Sprites(3,0x40) + "    lda $d01e\n" + Line(0x40),Get("$d01e")),
 ]
 
-START = """
+START = f"more = {MORE}\n" + """
     * = $0801
     .word next,10
     .byte $9e
@@ -217,18 +221,18 @@ sync bit $d011                              ; (Not line $10e)
 -   cpx $d012
     bne -
     inx
-    #delay 52
+    #delay 52+more
     cpx $d012
     beq +
     nop
     bit $ea
 +   inx
-    #delay 52
+    #delay 52+more
     cpx $d012
     beq +
     bit $ea
 +   inx
-    #delay 53
+    #delay 53+more
     cpx $d012
     beq +
     nop
@@ -284,7 +288,7 @@ def Build(tests,folder):
 def Here(program,folder,frames):
     dump = os.path.join(folder,"here.bin")
     os.makedirs(os.path.join(folder,"store"),exist_ok = True)
-    subprocess.run([C64,"-headless","-storage",os.path.join(folder,"store"),"-speed","0","-load",program,"-frames",str(frames),"-dump",dump],
+    subprocess.run([C64,*HERE,"-headless","-storage",os.path.join(folder,"store"),"-speed","0","-load",program,"-frames",str(frames),"-dump",dump],
                    stdout = subprocess.DEVNULL,timeout = 60)
     return open(dump,"rb").read()[RESULTS:]
 

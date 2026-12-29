@@ -337,6 +337,7 @@ static void _Scrolled(int64_t now);
 static void KEEPINRAM(_WriteChip)(uint16_t a,uint8_t d,int left) {
     switch ((a >> 8) & 15) {
         case 0: case 1: case 2: case 3:
+            if ((a & 0x3F) == 0x11) vic.bus = MEMPeek(cpu6510.pc);
             VICWrite(a,d,_Now(left) - lineStart);
             if ((a & 0x3F) == 0x11) _Scrolled(_Now(left));
             break;

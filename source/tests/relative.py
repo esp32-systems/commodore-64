@@ -19,7 +19,7 @@ def RunIt(options, frames, storage):
     with tempfile.TemporaryDirectory() as tmp:
         dump = os.path.join(tmp, "memory")
         subprocess.run([PROGRAM, "-storage", storage, "-headless", "-speed", "0", "-frames", str(frames), "-dump", dump,
-                        *["-c64", "-40", "-vic"], *options], env = QUIET, stdout = subprocess.DEVNULL, stderr = subprocess.DEVNULL, timeout = 90)
+                        "-fastdrive", *options], env = QUIET, stdout = subprocess.DEVNULL, stderr = subprocess.DEVNULL, timeout = 90)
         memory = open(dump, "rb").read()
     def Character(c):
         c &= 0x7F
@@ -100,12 +100,12 @@ def OneRelative(kind, size, length, order):
                  "11 {0}:INPUT#15,A:PRINTA".format(Go(1, length + 1)),
                  "12 CLOSE2:CLOSE15:END",
                  '90 H=INT(N/256):PRINT#15,"P"CHR$(98)CHR$(N-H*256)CHR$(H)CHR$(P):RETURN']
-        typed = "".join(l + "\\n" for l in lines) + "SCNCLR\\nRUN\\n"
-        _, screen = RunIt(where + ["-type", typed.lower()], 9000, tmp)
+        typed = "".join(l + "\\n" for l in lines) + "PRINTCHR$(147)\\nRUN\\n"
+        _, screen = RunIt(where + ["-type", typed.lower()], 60000, tmp)
         fits = max(order) * length / 254 * 2.1 < (size or 9999999) // 256
         typed = 'OPEN15,8,15,"C:COPY=DATA"\\nINPUT#15,A\\n' if not fits else \
                 'OPEN15,8,15,"C:COPY=DATA"\\nPRINT#15,"S:DATA"\\nPRINT#15,"R:DATA=COPY"\\nCLOSE15\\n'
-        copied = "".join(RunIt(where + ["-type", (typed + "SCNCLR:PRINTDS\\nDIRECTORY\\n").lower()], 4000, tmp)[1]) # Copied, and the copy is looked at
+        copied = "".join(RunIt(where + ["-type", (typed + "LOAD\"$\",8\\nPRINTCHR$(147):LIST\\n").lower()], 20000, tmp)[1]) # Copied, and the copy is looked at
         name = "disk." + kind if size else "data.rel"
         path = os.path.join(tmp, name)
         content = open(path, "rb").read() if os.path.exists(path) else b""

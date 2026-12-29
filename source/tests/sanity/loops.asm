@@ -32,39 +32,20 @@ add:    ldx $25
 +       rts
 
         .align $400
-banks:  sei                                     ; Changing the MMU's configuration
--       ldx #$3F
-        stx $FF00
-        lda $4000,y
-        ldx #$7F
-        stx $FF00
-        adc $5000,y
-        ldx #$3F
-        stx $FF00
+banks:  sei                                     ; Changing what $01 has there
+-       ldx #$34
+        stx $01
+        lda $A000,y
+        ldx #$37
+        stx $01
+        adc $A000,y
+        ldx #$34
+        stx $01
         sta $6000,y
         iny
         jmp -
 
         .align $400
-rom:    lda #$3D
-        sta $FF00                    ; 16K of ROM with no loops ($4000), that jumps to itself
-        jmp $4000
-
-        .align $400
-moved:  sei                                     ; Page 0 moved to $3000, as fast C128 programs do
-        lda #$3E
-        sta $FF00
-        lda #0
-        sta $D508
-        lda #$30
-        sta $D507
-        lda #$3F
-        sta $FF00
--       lda $40
-        adc $41
-        sta $42
-        inc $43
-        ldx $43
-        lda $44,x
-        sta $45
-        jmp -
+rom:    lda #$37                                ; 8K of ROM with no loops, that jumps to itself
+        sta $01
+        jmp $A000
