@@ -103,7 +103,8 @@ static void KEEPINRAM(_RunOne)(CIA *c,int64_t now,int delay) {
     }
     if (c->sentAt <= now) {
         c->flags |= 8;
-        if ((is8521 || (c->mask & 8)) && c->interruptAt > c->sentAt) c->interruptAt = c->sentAt;
+        const int64_t at = c->sentAt - is8521;                                      // (An 8521's is a cycle before its flag can be read.)
+        if ((is8521 || (c->mask & 8)) && c->interruptAt > at) c->interruptAt = at;
         c->sentAt = CIA_NEVER;
     }
     if (c->interruptAt <= now) {
@@ -131,7 +132,7 @@ int64_t KEEPINRAM(CIANext)(void) {
             if ((counts || (c->mask & (1 << n))) && c->timer[n].running && at < next) next = at;
         }
         if (c->interruptAt < CIA_NEVER && c->interruptAt + IRQ_DELAY < next) next = c->interruptAt + IRQ_DELAY;
-        if ((c->mask & 8) && c->sentAt < CIA_NEVER && c->sentAt + IRQ_DELAY < next) next = c->sentAt + IRQ_DELAY;
+        if ((c->mask & 8) && c->sentAt < CIA_NEVER && c->sentAt - is8521 + IRQ_DELAY < next) next = c->sentAt - is8521 + IRQ_DELAY;
         if (c->countAt < CIA_NEVER && c->countAt + IRQ_DELAY < next) next = c->countAt + IRQ_DELAY;
     }
     return next;

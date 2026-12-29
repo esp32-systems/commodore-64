@@ -627,7 +627,7 @@ static void _Execute(void) {
     } else if (waiting && strcmp(word,"STATUS") == 0) { _Reply("OK 1 0 0");         // Paused
     } else if (waiting && !_IsForFiles(word)) { _Error("it is waiting for its ROMs",0);
     } else if (strcmp(word,"BYE") == 0) { _Reply("OK"); }
-    else if (strcmp(word,"STATUS") == 0) { _Reply("OK");_AddText(" %d",C64IsPaused());_AddText(" %X",C64FramesLeft());_AddText(" %X",C64GetStatistics()->frames); }
+    else if (strcmp(word,"STATUS") == 0) { _Reply("OK");_AddText(" %d",C64IsPaused());_AddText(" %X",C64FramesLeft());_AddText(" %X",C64GetStatistics()->frames);_AddText(" %d",D41IsBusy()); }
     else if (strcmp(word,"DIR") == 0) _Dir();
     else if (strcmp(word,"READ") == 0) _Read();
     else if (strcmp(word,"WRITE") == 0) _Write();
