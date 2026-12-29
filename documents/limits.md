@@ -13,7 +13,7 @@ What it doesn't do, and what differs from a real one. As of 29th December 2026.
 ## Where it differs
 
 - **The CPU runs a whole instruction at a time.** Each access is given its own cycle, so nearly nothing can tell.
-- **The VIC is drawn a line at a time**, with what changed in that line. `source/tests/timing` compares it with VICE's x64sc : all 55 tests of what is read, and all 26 pictures, are the same, at 50Hz and 60Hz.
+- **The VIC is drawn a line at a time**, with what changed in that line. `source/tests/timing` compares it with VICE's x64sc : all 61 tests of what is read, and all 26 pictures, are the same, at 50Hz and 60Hz.
 - **Turbo** isn't cycle exact at all, and the VIC doesn't stop the CPU in it.
 - **The SID's mixed waveforms** are worked out, not measured from a chip. The filter is a usual 6581's, and they were all different. Voice 3, read by a program, doesn't have sync or ring modulation from voice 2. Sound is about 36ms behind the picture.
 - **When LOAD is caught, the KERNAL reads differently** in a few places. A program that adds it up may say that it is bad. Nothing is caught when tapes and the 1541 load "As a real one".

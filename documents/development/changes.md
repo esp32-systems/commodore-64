@@ -14,3 +14,4 @@ The first version. It was made from the Commodore 128 emulator on 29th December 
 - The CIAs' serial register, the scroll register in the middle of a line, late bad lines, the raster's number at the ends of lines, and sprites just before a bad line are as x64sc has them. Creatures showed the last.
 - An Action Replay that is told to let go stays as that left it.
 - Quick LOAD leaves a file that is loaded over the STOP vector to the KERNAL. F-14 Tomcat's start is one.
+- What is read where there is nothing (`$DE00`, or colour RAM's top half) is what the VIC has just fetched, as on a real one. Rock'n Wrestle needs it.

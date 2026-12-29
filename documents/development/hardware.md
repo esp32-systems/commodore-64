@@ -32,9 +32,9 @@ The 1541 has its own clock, of 1,000,000Hz. Its disk turns 300 times a minute, s
 | --- | --- |
 | `$D000` | VIC-II, 47 registers, seen again every 64 bytes |
 | `$D400` | SID, again every 32 bytes to `$D7FF` |
-| `$D800` | Colour RAM, 1K of 4 bits. The top 4 read as nothing in particular |
+| `$D800` | Colour RAM, 1K of 4 bits. The top 4 read as what the VIC has just fetched (checked) |
 | `$DC00`, `$DD00` | CIA 1 (keyboard, joysticks, IRQ) and 2 (serial bus, the VIC's bank, NMI) |
-| `$DE00`, `$DF00` | The cartridge's |
+| `$DE00`, `$DF00` | The cartridge's. With none, what the VIC has just fetched (checked) |
 
 ## The VIC-II
 

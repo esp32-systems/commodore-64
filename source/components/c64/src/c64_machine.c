@@ -548,12 +548,14 @@ static uint8_t KEEPINRAM(_ReadVIC)(uint16_t a,int left) {
     return d;
 }
 
+static uint8_t KEEPINRAM(_Bus)(int left) { return VICBus((int)(_Now(left) - lineStart)); }
+
 static uint8_t KEEPINRAM(_ReadChip)(uint16_t a,int left) {
     switch ((a >> 8) & 15) {
         case 0: case 1: case 2: case 3:
             return _ReadVIC(a,left);
         case 8: case 9: case 10: case 11:
-            return c64Memory.colour[a & 0x3FF] | 0xF0;
+            return c64Memory.colour[a & 0x3FF] | (_Bus(left) & 0xF0);
         case 12:
             if ((a & 15) == 13) { tapeReads++;_TapeTo(_Now(left)); }
             return CIARead(&cia1,a,_Now(left) + ahead);
@@ -567,7 +569,7 @@ static uint8_t KEEPINRAM(_ReadChip)(uint16_t a,int left) {
             if ((a & 0x1F) == 0x19 || (a & 0x1F) == 0x1A) return KEYReadPaddle((a & 0x1F) - 0x19,CIAOutA(&cia1) >> 6);
     }
     const int other = SIDReadAt(a,_Now(left));                                      // (Or another, at $DE00 or $DF00)
-    return (other < 0) ? 0xFF : other;
+    return (other < 0) ? _Bus(left) : other;
 }
 
 static void _Scrolled(int64_t now);
