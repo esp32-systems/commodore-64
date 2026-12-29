@@ -144,6 +144,8 @@ static void KEEPINRAM(_TapeTo)(int64_t now) {
 #define MARGIN          (12)                                                        // Cycles left before what happens next
 #define TRY_AGAIN       (20)                                                        // After something that isn't a loop
 
+#define LONGEST_WAVE    (2000)                                                      // In a gap longer than this, the raster goes on
+
 static struct { bool on;uint16_t pc;uint8_t a,x,y,s,p;int cycles,count;bool looks,looks2,hasTimer; } watch;
 static int64_t watchFrom = 0;
 
@@ -196,6 +198,7 @@ static void KEEPINRAM(_Watched)(int cycles) {
     int64_t next = CIANextAny();
     if (TAPNext() < next) next = TAPNext();
     const int64_t left = next - ahead - clock - MARGIN;
+    if (watch.hasTimer && left > LONGEST_WAVE) { watchFrom = clock + TRY_AGAIN;return; } // (Hawkeye counts what comes in a frame)
     if (left > watch.cycles) ahead += left / watch.cycles * watch.cycles; else watchFrom = clock + MARGIN;
 }
 
@@ -419,6 +422,7 @@ static bool _QuickTape(void) {
     if ((z[0x314] | (z[0x315] << 8)) != C64_K_TAPE_IRQ) return false;
     const int start = z[0xC1] | (z[0xC2] << 8),size = (z[0xAE] | (z[0xAF] << 8)) - start;
     if (size <= 0) return false;
+    if (TAPHasWaves() && start <= 0x315 && start + size > 0x314) return false;      // It takes that interrupt over : Hawkeye.
     uint8_t *data = malloc(MOST_BLOCK);                                             // (External memory, on the board)
     if (data == NULL) return false;
     const bool ok = TAPReadBlock(data,MOST_BLOCK,size) != 0;
