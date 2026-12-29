@@ -69,6 +69,8 @@ void DSPRowOutput(uint8_t *row,int x,int width,int y,int rows) {
 int DSPStartFrame(void) { return 0; }                                               // (There is only one here.)
 void DSPShowFrame(void) { }
 void DSPSetBuffers(int count) { }
+int DSPGetBuffers(void) { return 1; }
+bool DSPIsWaiting(void) { return false; }
 void DSPGetTiming(DSPTIMING *t) { memset(t,0,sizeof(DSPTIMING)); }
 
 /**

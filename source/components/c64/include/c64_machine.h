@@ -107,8 +107,8 @@ uint8_t KEYReadPaddle(int axis,int select);
 
 //      c64_video.c
 bool VIDInitialise(void);
-bool VIDReady(void);                                                                // All that was queued is drawn
-void VIDFlush(void);                                                                // Wait for that
+bool VIDReady(void);                                                                // There is room for another frame
+void VIDFlush(void);                                                                // Wait until all that was queued is drawn
 void VIDRedraw(void);                                                               // Draw lines that haven't changed too
 void VIDStartFrame(bool draw);
 void VIDEndLine(int line);

@@ -342,8 +342,16 @@ int DSPStartFrame(void) {
 }
 
 /**
- * @brief      It is all drawn : show it, when the display has finished the one it is showing.
+ * @brief      It is all drawn : show it, when the display has finished the one it is showing. If the frame before is still
+ *             to be shown, as that one was late and this one wasn't, wait until it has been. (Not for long, as the machine
+ *             may be quicker than the display.)
  */
+#define MOST_WAIT_US        (25000)
+static volatile bool isWaiting = false;
+
+bool DSPIsWaiting(void) { return isWaiting; }
+int DSPGetBuffers(void) { return buffersUsed; }
+
 void DSPShowFrame(void) {
     while (__atomic_load_n(&rowsWaiting,__ATOMIC_SEQ_CST) != 0) {}                  // (The last few : not long.)
     const uint32_t now = (uint32_t)esp_timer_get_time();
@@ -351,8 +359,13 @@ void DSPShowFrame(void) {
     if (taken > timing.longest) timing.longest = taken;
     timing.frames++;
     if (buffersUsed == 1 || drawing == wanted) return;
-    if (wanted != shown) timing.missed++;                                           // The one before never was.
-    readyAt = now;
+    if (wanted != shown) {
+        isWaiting = true;
+        while (wanted != shown && (uint32_t)esp_timer_get_time() - now < MOST_WAIT_US) vTaskDelay(1);
+        isWaiting = false;
+        if (wanted != shown) timing.missed++;                                       // The one before never was.
+    }
+    readyAt = (uint32_t)esp_timer_get_time();
     esp_lcd_panel_draw_bitmap(panel,0,0,DSP_WIDTH,1,frameBuffers[drawing]);         // (It copies nothing, as it is its own.)
     __atomic_store_n(&wanted,drawing,__ATOMIC_RELEASE);
 }

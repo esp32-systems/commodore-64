@@ -34,6 +34,8 @@ void DSPRowOutputSpans(uint8_t *row,const uint16_t *spans,int count,int y,int ro
 int DSPStartFrame(void);                                                            // The rows from now on are a new frame's,
 void DSPShowFrame(void);                                                            // which is all there : show it.
 void DSPSetBuffers(int count);                                                      // (Board) 1 or 3
+int DSPGetBuffers(void);                                                            // Those in use. 1 on the PC
+bool DSPIsWaiting(void);                                                            // DSPShowFrame() is, for the one before to be shown
 
 #define DSP_BUFFERS         (3)                                                     // DSPStartFrame() returns less than this
 #define DSP_NO_TIME         (0x7FFFFFFF)

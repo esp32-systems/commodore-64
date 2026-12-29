@@ -125,7 +125,16 @@ static void KEEPINRAM(_Queue)(const VICLINE *l) {
     if (l->line == VIC_TOP + VIC_HEIGHT - 1 || l->line == C64_LINES - 1 || added - GET(taken) >= WAKE_AT) _Wake();
 }
 
-bool KEEPINRAM(VIDReady)(void) { return GET(taken) == GET(added); }
+static bool KEEPINRAM(_IsEmpty)(void) { return GET(taken) == GET(added); }
+
+/**
+ * @brief      A frame can be begun. With three buffers the end of the one before can still be waiting to be drawn, so one
+ *             that takes too long doesn't cost another.
+ */
+bool KEEPINRAM(VIDReady)(void) {
+    if (DSPGetBuffers() == 1) return _IsEmpty();
+    return (int)(GET(added) - GET(taken)) < jobCount && !DSPIsWaiting();
+}
 
 /**
  * @brief      Wait until everything queued is drawn, as the frame buffer is wanted.
@@ -133,7 +142,7 @@ bool KEEPINRAM(VIDReady)(void) { return GET(taken) == GET(added); }
 void VIDFlush(void) {
     if (xTaskGetCurrentTaskHandle() == task) return;                                // (It is the drawing that wants it.)
     _Wake();
-    while (!VIDReady()) vTaskDelay(1);
+    while (!_IsEmpty()) vTaskDelay(1);
 }
 
 static bool _QueueInitialise(void) {

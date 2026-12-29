@@ -33,10 +33,12 @@ static C64STATISTICS statistics;
 
 /**
  * @brief      Keep in step with the display, if its frames are as long as the C64's (or nearly) : each is begun
- *             the same time before the display's sync. It takes from 5 to 20ms to be drawn, and the display changes to
- *             it about 21ms after it began, or the frame before's time. So each is shown once, however long it takes.
+ *             the same time before the display's sync. It usually takes from 5 to 20ms to be drawn, and now and then
+ *             more (Robocop 2 : 28ms). The display changes to it 30ms after it began, so each is shown once.
+ *             With one frame buffer it has to be drawn just before the display reads it.
  */
-#define BEFORE_US       (1800)                                                      // Before the display's sync
+#define BEFORE_US       (10000)                                                     // Before the display's sync
+#define BEFORE_ONE_US   (1800)                                                      // With one frame buffer
 #define NEARLY_US       (100)                                                       // How different they can be
 #define NUDGE_US        (100)                                                       // The most a frame is moved
 
@@ -45,7 +47,7 @@ static void _KeepInStep(uint64_t due,uint32_t frameTime) {
     uint32_t period;
     statistics.outOfStep = -1;
     if (speed != 1 || !DSPGetSync(&sync,&period) || abs((int)period - (int)frameTime) > NEARLY_US) return;
-    int late = (int)((int64_t)(due - sync) % (int)period) + BEFORE_US;              // How long after the ideal time
+    int late = (int)((int64_t)(due - sync) % (int)period) + ((DSPGetBuffers() == 1) ? BEFORE_ONE_US : BEFORE_US); // How long after the ideal time
     late %= (int)period;
     if (late > (int)period / 2) late -= period;
     if (late < -(int)period / 2) late += period;
