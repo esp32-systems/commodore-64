@@ -16,7 +16,7 @@ What it doesn't do, and what differs from a real one. As of 29th December 2026.
 - **The VIC is drawn a line at a time**, with what changed in that line. `source/tests/timing` compares it with VICE's x64sc : all 63 tests of what is read, and all 32 pictures, are the same, at 50Hz and 60Hz.
 - **Turbo** isn't cycle exact at all, and the VIC doesn't stop the CPU in it.
 - **The SID's mixed waveforms** are worked out, not measured from a chip. The filter is a usual 6581's, and they were all different. Voice 3, read by a program, doesn't have sync or ring modulation from voice 2. Sound is about 36ms behind the picture.
-- **When LOAD is caught, the KERNAL reads differently** in a few places. A program that adds it up may say that it is bad. Nothing is caught when tapes and the 1541 load "As a real one".
+- **Drives that aren't a real 1541 are used by catching the KERNAL's routines.** A program that copies the KERNAL to the RAM and runs it there can only use a D64 or G64 in drive 8.
 
 ## Tapes
 

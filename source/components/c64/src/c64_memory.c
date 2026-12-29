@@ -74,6 +74,7 @@ bool MEMInitialise(const C64CHIPS *c) {
     ok &= (m->ram = _Allocate(0x10000,true)) != NULL;
     ok &= (m->basic = _Allocate(0x2000,true)) != NULL;
     ok &= (m->kernal = _Allocate(0x2000,true)) != NULL;
+    ok &= (m->kernalData = _Allocate(0x2000,false)) != NULL;
     ok &= (m->characters = _Allocate(0x1000,true)) != NULL;
     ok &= (m->colour = _Allocate(0x400,true)) != NULL;
     ok &= (unmapped = _Allocate(0x6400,false)) != NULL;
@@ -153,7 +154,7 @@ static void _Make(MAP *m,int port) {
         const uint16_t a = n << 10;
         uintptr_t read = ram,write = ram;
         if (a >= 0xA000 && a < 0xC000 && (port & 3) == 3) read = (uintptr_t)c64Memory.basic - 0xA000;
-        if (a >= 0xE000 && (port & 2)) read = (uintptr_t)c64Memory.kernal - 0xE000;
+        if (a >= 0xE000 && (port & 2)) read = (uintptr_t)c64Memory.kernalData - 0xE000;
         if (ultimax) {                                                              // Most of the RAM isn't there.
             if (a >= 0x1000) { read = (uintptr_t)unmapped - (a & 0xC000);write = (uintptr_t)nowhere - a; }
             if (a >= 0x8000 && a < 0xA000) { read = (uintptr_t)c->low - 0x8000;if (c->ram != NULL) write = read; }
@@ -163,7 +164,7 @@ static void _Make(MAP *m,int port) {
             if (a >= 0xA000 && a < 0xC000 && is16K) read = (port & 2) ? (uintptr_t)c->high - 0xA000 : ram;
             if (a >= 0xA000 && a < 0xC000 && is16K && c->ramHigh && (port & 2)) write = read;
         }
-        uintptr_t code = read;
+        uintptr_t code = (read == (uintptr_t)c64Memory.kernalData - 0xE000) ? (uintptr_t)c64Memory.kernal - 0xE000 : read;
         if (c->slow && a >= 0x8000 && a < 0xA000 && c->exrom && (port & 3) == 3) { read = 0;code = CHIPCODE(a); }
         if (a >= 0xD000 && a < 0xE000 && ((port & 3) || ultimax)) {
             if ((port & 4) || ultimax) { read = write = 0;code = CHIPCODE(a); }     // The chips
@@ -215,6 +216,8 @@ uint8_t MEMPeek(uint16_t a) {
     const uintptr_t p = map->read[a >> 10];
     return (p != 0) ? *(uint8_t *)(p + a) : c64Memory.ram[a];
 }
+
+uint8_t MEMPeekCode(uint16_t a) { return *(uint8_t *)(map->code[a >> 10] + a); }
 
 void MEMPoke(uint16_t a,uint8_t d) { if (a > 1) c64Memory.ram[a] = d; else _WritePort(a,d,0); }
 

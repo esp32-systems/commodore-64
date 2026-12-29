@@ -461,7 +461,7 @@ static void _SetA(uint8_t a) {
  */
 static bool _LoadTrapped(void) {
     const uint16_t pc = cpu6510.pc;
-    if (pc < 0xE000 || MEMPeek(pc) != C64_K_JAM) return false;
+    if (pc < 0xE000 || MEMPeekCode(pc) != C64_K_JAM) return false;
     switch (pc) {
         case C64_K_LOAD_LOOP:
             if (loading1541 != C64_LOAD_REAL && _QuickLoad()) cpu6510.pc = C64_K_LOAD_DONE;
@@ -870,6 +870,7 @@ bool C64Initialise(void) {
  */
 void C64SetROMs(const ROMFILE *roms) {
     memcpy(c64Memory.basic,roms[ROM_BASIC].data,0x2000);memcpy(c64Memory.kernal,roms[ROM_KERNAL].data,0x2000);
+    memcpy(c64Memory.kernalData,c64Memory.kernal,0x2000);
     memcpy(c64Memory.characters,roms[ROM_CHARACTERS].data,0x1000);
     rom1541 = roms[ROM_1541].data;
 }

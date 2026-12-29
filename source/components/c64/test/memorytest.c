@@ -87,14 +87,27 @@ static void _Port(void) {
     _Check(MEMTestRead(1) == 0x37,"and then they aren't",MEMTestRead(1),0,0);
 }
 
+//
+//      Where the KERNAL is caught there is a $02 in it. The 6510 gets that as an instruction, and doesn't when it reads.
+//
+static void _Caught(void) {
+    c64Memory.kernal[0x0DEF] = 0x02;
+    MEMTestWrite(1,0x37);
+    _Check(MEMTestRead(0xEDEF) == 0x66,"KERNAL that is caught, read",MEMTestRead(0xEDEF),0,0);
+    _Check(MEMPeekCode(0xEDEF) == 0x02,"and as an instruction",MEMPeekCode(0xEDEF),0,0);
+    MEMTestWrite(1,0x35);
+    _Check(MEMTestRead(0xEDEF) == c64Memory.ram[0xEDEF] && MEMPeekCode(0xEDEF) == c64Memory.ram[0xEDEF],"and without it",MEMTestRead(0xEDEF),0,0);
+}
+
 int main(void) {
     if (!MEMInitialise(&chips)) return 1;
-    memset(c64Memory.characters,0x43,0x1000);memset(c64Memory.basic,0x55,0x2000);memset(c64Memory.kernal,0x66,0x2000);
+    memset(c64Memory.characters,0x43,0x1000);memset(c64Memory.basic,0x55,0x2000);memset(c64Memory.kernal,0x66,0x2000);memset(c64Memory.kernalData,0x66,0x2000);
     memset(low,0x77,sizeof(low));memset(high,0x88,sizeof(high));
     MEMTestWrite(0,0x2F);
     for (int mode = 0;mode < 32;mode++) _Mode(mode);
     for (int mode = 31;mode >= 0;mode--) _Mode(mode);                               // (The maps that are kept)
     _Port();
+    _Caught();
     printf("Memory : %d tests, %d wrong\n",tests,wrong);
     return wrong != 0;
 }

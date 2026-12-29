@@ -1168,7 +1168,7 @@ static void _Trap(int function) {
 
 bool DRVTrap(void) {
     const uint16_t pc = cpu6510.pc;
-    if (MEMPeek(pc) != JAM) return false;
+    if (MEMPeekCode(pc) != JAM) return false;
     for (int i = 0;i < ROUTINES;i++) {
         if (pc != routines[i]) continue;
         cpu6510.jammed = false;

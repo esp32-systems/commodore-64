@@ -16,7 +16,8 @@
 
 typedef struct {
     uint8_t *ram;                                                                   // 64K
-    uint8_t *basic,*kernal;                                                         // 8K each
+    uint8_t *basic,*kernal;                                                         // 8K each. This kernal is only for instructions :
+    uint8_t *kernalData;                                                            // drives and tapes put $02 in it. What is read is here
     uint8_t *characters;                                                            // 4K
     uint8_t *colour;                                                                // 1K, of 4 bits
     uint8_t portOut,portData,portDirection;                                         // What was last put out, $0001, $0000
@@ -59,6 +60,7 @@ void MEMButton(bool on);                                                        
 void MEMPortTime(int64_t now);                                                      // Now and then : the port's top bits fade
 uint8_t MEMPort(void);                                                              // What $0001 puts out
 uint8_t MEMPeek(uint16_t a);                                                        // As the 6510 sees it, but the RAM under the chips
+uint8_t MEMPeekCode(uint16_t a);                                                    // As it gets an instruction there ($02 for the chips)
 void MEMPoke(uint16_t a,uint8_t d);                                                 // Always the RAM
 #define MEM_CHIP_CODE   (0x11)                                                      // $D000 to $D010, where the sprites are
 void MEMSetChipCode(int reg,uint8_t d);                                             // One has been written

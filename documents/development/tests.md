@@ -4,7 +4,7 @@ All need the PC version built first (`make emulator` in `source/c64`), and run o
 
 | | Against | How long | |
 | --- | --- | --- | --- |
-| `make -C source/components/c64/test test` | The PLA's published table | Seconds | The memory map in each of its 32 modes, and the port |
+| `make -C source/components/c64/test test` | The PLA's published table | Seconds | The memory map in each of its 32 modes, the port, and the KERNAL where it is caught |
 | `make -C source/components/cpu6502/test test` | Published tests for each opcode, which it downloads the first time | Seconds | The 6502 |
 | `make -C source/components/sid/test test` | Worked out | Seconds | Frequencies, envelopes, the ADSR bug |
 | `source/tests/timing/timing.py` | VICE's `x64sc` | 5 seconds | Chips, read at every cycle after something starts. `-ntsc`, and `-8521` for the newer CIAs |
@@ -22,7 +22,7 @@ The scripts take part of a test's name, to run only those. `timing`, `pictures` 
 
 | | |
 | --- | --- |
-| Memory | 33,925 tests, 0 wrong |
+| Memory | 33,928 tests, 0 wrong |
 | 6502 | 186,544 tests, 0 wrong |
 | SID | 0 wrong |
 | `timing.py` | 63 of 63 the same as VICE : PAL, NTSC and 8521 |
