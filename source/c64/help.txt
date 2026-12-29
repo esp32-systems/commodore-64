@@ -1,0 +1,17 @@
+  -pal -ntsc         50Hz (a 6569), or 60Hz (a 6567)
+  -cart <path>       a cartridge
+  -turbo             the 6510 as fast as it will go
+  -slowdrive         the 1541 loads as slowly as a real one, LOAD too
+  -fastdrive         drive 8 isn't a 1541, so is faster
+  -8580              the newer SID
+  -8521              the newer CIAs
+  -8 -9 -10 -11 <what>   what is in that drive : a D64, G64, D71 or D81, or a directory, on the storage
+  -speed <n>         run at n times the speed, 1-16 ; 0 is flat out
+  -frames <n>        run for n frames, then close
+  -screenshot <file> save the display (a PPM file on the PC) when it closes
+  -dump <file>       save the RAM, all 64K, when it closes
+  -debug             start stopped, in the debugger (Scroll Lock)
+  -load <file>       a program (from the PC, not the storage) : loaded, and run if it is a BASIC one
+  -type <text>       type this once BASIC is ready. \n is RETURN
+
+Example : c64 -storage mycard -8 game.d64 -type 'load"*",8,1\nrun\n'
