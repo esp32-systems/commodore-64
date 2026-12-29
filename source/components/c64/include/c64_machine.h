@@ -94,6 +94,7 @@ void PRGUpdate(void);                                                           
 
 //      c64_keyboard.c
 void KEYUpdate(void);                                                               // Once a frame
+void KEYWaitForRelease(void);                                                       // Not the keys that are down now
 uint8_t KEYReadA(uint8_t a,uint8_t b);                                              // CIA 1's ports, from what they put out
 uint8_t KEYReadB(uint8_t a,uint8_t b);
 bool KEYRestore(void);

@@ -21,16 +21,16 @@ The Commodore 64, for the Olimex ESP32-P4-PC, Linux and Windows, from `commodore
 - [x] The VIC-II is a 6569 or 6567R8. **Done when** `timing.py` and `pictures.py` agree with x64sc.
 - [x] The CIAs are 6526s or 8521s.
 - [x] Tapes. **Done when** the KERNAL's loader, and each common kind of turbo loader, load as they do at a real one's speed. Of 44 real tapes, only Dragon's Kingdom doesn't load as a real one (it does quickly), and Crystals of Carus doesn't load here or in x64sc.
-- [ ] Starting any file, from the menu, `-start` and `control.py`.
+- [x] Starting any file, from the menu, `-start` and `control.py`.
 - [ ] Disks, compared with x64sc over a varied sample.
-- [ ] Cartridges : each kind that the games have.
+- [x] Cartridges : each kind that the games have.
 - [ ] The SID, joysticks and mouse, checked in programs.
-- [ ] The menu, settings, debugger and `control.py`, all tried.
+- [x] The menu, settings, debugger and `control.py`, all tried.
 - [ ] The games that are on the card already (Mayhem in Monsterland and the others), in play, against x64sc.
 - [ ] About 2000 different games on the PC, the ones known to be hard first, with a runner that can be stopped and carried on. Every picture looked at. Counts, names and failures in `validation.md`.
 - [ ] About 50 of the hardest on the board, and their speed, once the board is given.
-- [ ] Windows.
-- [ ] It compiles for the board.
+- [x] Windows.
+- [x] It compiles for the board.
 - [ ] The documents.
 - [ ] On the board, at full speed.
 - [ ] GitHub, if the owner wants it.

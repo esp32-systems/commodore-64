@@ -6,7 +6,6 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 
 - The 2000 games, and those of the first pass that failed (`validation.md`).
 - Test Drive, Summer Games and California Games, into play.
-- The menu, mouse and debugger, tried by hand.
 
 ## On the board
 

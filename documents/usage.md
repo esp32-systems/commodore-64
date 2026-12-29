@@ -113,7 +113,7 @@ Arrow keys move and change, and RETURN chooses. What it changes is kept, in `c64
 | F9 | A breakpoint at the top line, or none |
 | F2 | Back to where it is |
 | F1 | Restart |
-| F3, then F4 and F6 | The memory is a page of the RAM, and the one before or after |
+| F3 | The memory is the RAM alone, without the ROMs, chips or a cartridge over it |
 | 0-9, A-F | The code's address. With Shift, the memory's |
 | Up, Down | The memory, a screenful back or on |
 | Tab, held | The picture |

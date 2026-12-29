@@ -169,10 +169,22 @@ uint8_t KEYReadPaddle(int axis,int select) {
     return (((axis ? mouseY : mouseX) & 63) << 1) + 64;
 }
 
+static bool isWaiting = false;
+/**
+ * @brief      The C64 doesn't see the keys that are down now, until all have been let go : they were for the menu.
+ */
+void KEYWaitForRelease(void) { isWaiting = true; }
+
 void KEYUpdate(void) {
     static bool wasCaps = false,isLocked = false;
+    bool isDown = false;
     memset(matrix,0xFF,sizeof(matrix));
-    for (unsigned i = 0;i < sizeof(keyMap) / 2;i++) if (KBDIsUSBKeyDown(keyMap[i][0])) _Press(keyMap[i][1]);
+    for (unsigned i = 0;i < sizeof(keyMap) / 2;i++) {
+        if (!KBDIsUSBKeyDown(keyMap[i][0])) continue;
+        isDown = true;
+        if (!isWaiting) _Press(keyMap[i][1]);
+    }
+    if (!isDown) isWaiting = false;
     memcpy(joystick,pads,sizeof(joystick));
     for (unsigned i = 0;i < sizeof(keypad) / 2;i++) {
         if (KBDIsUSBKeyDown(keypad[i][0])) joystick[1] &= ~keypad[i][1];

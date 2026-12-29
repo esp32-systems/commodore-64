@@ -464,6 +464,7 @@ static void _Close(void) {
     open = browsing = false;
     if (settingsChanged && !SETSave()) LOG("Can't save the settings");
     settingsChanged = false;
+    KEYWaitForRelease();
     C64Pause(wasPaused);SNDMute(wasPaused);
     if (DSPGetFrameBuffer() != NULL) {                                              // (The picture may not cover it.)
         DSPFillRect(BOX_X,BOX_Y,BOX_WIDTH,BOX_HEIGHT,0);
