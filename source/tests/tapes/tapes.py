@@ -319,6 +319,8 @@ def Tests(folder):
     yield "NTSC","tap",Tap(File(BASIC,program,"TEST")),[ "-ntsc" ],4200,Loaded
     yield "A .t64's second file","t64",T64([ ("ONE",BASIC,LINES + b"\0\0"),("TWO",BASIC,program) ]),[ "-type",'load"two"\\nrun\\n' ],900,Loaded
     yield "A .t64","t64",T64([ ("ONE",BASIC,program) ]),[],900,Loaded
+    big = LINES + b"\0\0" + bytes((i * 7 + (i >> 8)) & 255 for i in range(0xE800 - BASIC - len(LINES) - 2))
+    yield "A .t64 under all of the ROMs","t64",T64([ ("ONE",BASIC,big) ]),[],900,lambda memory: memory[BASIC + 2:BASIC + len(big)] == big[2:] and "?LOAD" not in Screen(memory)
     for name,source in (("polls",POLLS),("counts",COUNTS),("interrupts",INTERRUPTS)):
         start,code = Assemble(source,folder,name)
         yield "Turbo, " + name,"tap",Tap(File(start,code,"TURBO") + Turbo(DATA) + [ -100000 ]),[],3600,Turbos

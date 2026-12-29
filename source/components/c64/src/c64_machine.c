@@ -431,12 +431,15 @@ static bool _QuickTape(void) {
         int check = 0;
         for (int i = 0;i < size;i++) {
             check ^= data[i];
-            if (z[0x93] == 0) MEMStore(start + i,data[i]); else same = same && MEMPeek(start + i) == data[i];
+            if (z[0x93] == 0 && !TAPHasWaves()) MEMPoke(start + i,data[i]);         // (A .t64 is copied, so chips aren't in its way.)
+            else if (z[0x93] == 0) MEMStore(start + i,data[i]); else same = same && MEMPeek(start + i) == data[i];
         }
         if (!same) MEMPoke(0x90,z[0x90] | 0x10);
         if (!TAPHasWaves()) {                                                       // A .t64's can go under the BASIC ROM, and the
             check = 0;                                                              // KERNAL will add up what it sees there.
-            for (int i = 0;i < size;i++) check ^= MEMPeek(start + i);
+            if (start + size > 0xD000 && start + size < 0xFFFE) {                   // Not the chips, as they don't stay the same :
+                MEMPoke(0xC1,0xFE);MEMPoke(0xC2,0xFF);check = MEMPeek(0xFFFE);      // it is only given the last byte but one.
+            } else for (int i = 0;i < size;i++) check ^= MEMPeek(start + i);
         }
         MEMPoke(0xAC,z[0xAE]);MEMPoke(0xAD,z[0xAF]);                                // It has looked at all of it,
         MEMPoke(0xBD,check);MEMPoke(0xBF,check);                    // and the last byte was the check, which was right.

@@ -27,7 +27,7 @@ The scripts take part of a test's name, to run only those. `timing`, `pictures` 
 | `timing.py` | 63 of 63 the same as VICE : PAL, NTSC and 8521 |
 | `pictures.py` | 32 of 32 the same, PAL and NTSC |
 | `cartridges.py` | 16 the same. 5 differ, only in what was in RAM before it was written, or where there is nothing : Final Cartridge 3, Action Replay, KCS, Atomic Power and EasyFlash |
-| `tapes.py` | 26 of 26 |
+| `tapes.py` | 28 of 28 |
 | `relative.py` | 12 of 12 |
 | Windows, under Wine | BASIC, and `PRINT 6*7` |
 
