@@ -22,8 +22,11 @@ VICE = "/aux/builds/svn-mirror/vice"
 NTSC = "-ntsc" in sys.argv                                                       # A 6567R8, not a 6569
 if NTSC: sys.argv.remove("-ntsc")
 MODEL = "6567" if NTSC else "6569"
+CIA = "1" if "-8521" in sys.argv else "0"                                  # The newer CIAs
+if CIA == "1": sys.argv.remove("-8521")
 MORE = 2 if NTSC else 0                                                      # Cycles in a line, more than 63
 HERE = ["-ntsc"] if NTSC else ["-pal"]
+if CIA == "1": HERE.append("-8521")
 RESULTS = 0x6000
 
 def Timer(base,latch): return f"""
@@ -71,6 +74,44 @@ def Pen(low):                                                               # Po
     return Set("$dc03","$ff") + Set("$dc01","$ff") + Set("$d019","$ff") + Line(0x40) + low
 PENOFF = Set("$dc01","$ff") + Set("$dc03",0)
 SCREEN,BLANK = "$1b","$0b"
+#
+#       Timer A of CIA 2 makes an NMI, around an instruction. The handler keeps where it came from, and what its flags read.
+#
+NMI = """    jmp +
+nmi pha
+    txa
+    pha
+    tsx
+    lda $0103,x
+    sta $0402
+    lda $0104,x
+    sta $0401
+    lda $dd0d
+    sta $0403
+    pla
+    tax
+    pla
+    rti
++   lda #<nmi
+    sta $fffa
+    lda #>nmi
+    sta $fffb
+    lda #0
+    sta $0401
+    sta $0402
+    sta $0403
+    lda $dd0d
+""" + Set("$dd0d","$81") + Timer("$dd00",22) + "    ldx #1\n    lda #0\n    cli\n" + Set("$dd0e","$19")
+NMIGET = """    .fill 30,$ea
+    lda $0401
+    jsr put
+    lda $0402
+    jsr put
+    lda $0403
+    jsr put
+    ldy #$7f
+    sty $dd0d
+"""
 
 TESTS = [                                                                   # Name, cycles, $D011, started, read
     ("Timer A, 9, going round : count",40,BLANK,StartA(9,"$11"),Get("$dc04")),
@@ -85,6 +126,10 @@ TESTS = [                                                                   # Na
     ("Timer A loaded while it runs",30,BLANK,StartA(20,"$11"),Set("$dc0e","$11") + Get("$dc04","$dc04")),
     ("Timer A's latch changed",40,BLANK,StartA(9,"$11") + Set("$dc04",15),Get("$dc04")),
     ("Timer A's interrupt : when",50,BLANK,FREE + Timer("$dc00",25) + Set("$dc0d","$81") + Set("$dc0e","$19") + "    cli\n",IRQGET),
+    ("Timer's NMI and BRK",50,BLANK,NMI,"    brk\n    nop\n" + NMIGET),
+    ("Timer's NMI and a branch",50,BLANK,NMI,"    bne +\n+   nop\n" + NMIGET),
+    ("Timer's NMI and reading its flags",50,BLANK,NMI,"    lda $dd0d\n    sta $0400\n" + NMIGET),
+    ("Timer's NMI, by its latch, and BRK",40,BLANK,NMI + Set("$dd0e",0) + "    lda $dd0d\n","    lda count\n    sta $dd04\n    lda #0\n    sta $dd05\n    jsr +\n    brk\n    nop\n    jmp ++\n+   lda #$19\n    sta $dd0e\n    rts\n+\n" + NMIGET),
     ("Interrupt waiting, then masked",50,BLANK,FREE + Timer("$dc00",25) + Set("$dc0d","$81") + Set("$dc0e","$19") + "    #delay 60\n" + Set("$dc0d","$7f") + "    cli\n",IRQGET),
     ("Timer B's interrupt : when",50,BLANK,FREE + Set("$dc06",25) + Set("$dc07",0) + "    lda $dc0d\n" + Set("$dc0d","$82") + Set("$dc0f","$19") + "    cli\n",IRQGET),
     ("Timer B : flags, read twice",40,BLANK,Set("$dc06",20) + Set("$dc07",0) + "    lda $dc0d\n" + Set("$dc0f","$11"),Get("$dc0d","$dc0d")),
@@ -296,7 +341,7 @@ def Vice(program,stop,folder):
     dump,commands = os.path.join(folder,"vice.bin"),os.path.join(folder,"commands")
     open(commands,"w").write(f'break exec {stop:04x}\ncommand 1 "bsave \\"{dump}\\" 0 {RESULTS:04x} dfff"\n')
     vice = subprocess.Popen([VICE + "/src/x64sc","-config",os.path.join(folder,"rc"),"-directory",f"{VICE}/data/C64:{VICE}/data/DRIVES:{VICE}/data",
-                    "-console","-VICIImodel",MODEL,"-cia1model","0","-cia2model","0","-sounddev","dummy","-warp","-limitcycles","200000000","-autostartprgmode","1","-moncommands",commands,"-autostart",program],
+                    "-console","-VICIImodel",MODEL,"-cia1model",CIA,"-cia2model",CIA,"-sounddev","dummy","-warp","-limitcycles","200000000","-autostartprgmode","1","-moncommands",commands,"-autostart",program],
                    env = dict(os.environ,SDL_VIDEODRIVER = "dummy"),stdout = subprocess.DEVNULL,stderr = subprocess.DEVNULL,stdin = subprocess.DEVNULL)
     end = time.time() + 40
     while time.time() < end and vice.poll() is None and not (os.path.exists(dump) and os.path.getsize(dump) == 0xE000 - RESULTS): time.sleep(0.1)

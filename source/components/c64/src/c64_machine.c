@@ -305,10 +305,10 @@ bool C64GetReal1541(void) { return real1541; }
  */
 static uint8_t KEEPINRAM(_ReadVIC)(uint16_t a,int left) {
     const int reg = a & 0x3F;
-    const int past = (reg == 0x11 || reg == 0x12) ? (int)(_Now(left) - lineStart) - C64_LINE - RASTER_AT : -1;
-    if (past < 0) return VICRead(a);
-    const int line = vic.raster;
-    vic.raster = (line + 1 < c64Timing.lines) ? line + 1 : 0;
+    if (reg != 0x11 && reg != 0x12) return VICRead(a);
+    const int at = (int)(_Now(left) - lineStart) - RASTER_AT,line = vic.raster,last = c64Timing.lines - 1;
+    if (at >= C64_LINE + (line == last)) vic.raster = (line == last) ? 0 : line + 1; // (Line 0's number is a cycle late.)
+    else if (at == 0 && line == 0) vic.raster = last;
     const uint8_t d = VICRead(a);
     vic.raster = line;
     return d;
@@ -339,6 +339,7 @@ static void KEEPINRAM(_WriteChip)(uint16_t a,uint8_t d,int left) {
         case 0: case 1: case 2: case 3:
             if ((a & 0x3F) == 0x11) vic.bus = MEMPeek(cpu6510.pc);
             VICWrite(a,d,_Now(left) - lineStart);
+            if ((a & 0x3F) < MEM_CHIP_CODE) MEMSetChipCode(a & 0x3F,d);
             if ((a & 0x3F) == 0x11) _Scrolled(_Now(left));
             break;
         case 14: case 15:
@@ -583,6 +584,7 @@ void C64Reset(void) {
     vic.cycles = C64_LINE;vic.lines = C64_LINES;vic.ends = SPRITES_AT + c64Timing.sprites;
     VICReset();
     CARReset();MEMReset();
+    for (int i = 0;i < MEM_CHIP_CODE;i++) MEMSetChipCode(i,0);
     DRVReset();accessTime = clock;_Look1541();
     CPUReset6510();
     #ifdef CPU_DEBUGGER

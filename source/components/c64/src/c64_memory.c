@@ -241,6 +241,12 @@ ALWAYS void _WriteBoth(uint16_t a,uint8_t old,uint8_t d,int left) {
 }
 
 /**
+ * @brief      One of the VIC's first MEM_CHIP_CODE registers has been written. An instruction at $CFFE or $CFFF ends in
+ *             them, so they are kept where M65_FETCH looks : they read as they were written. (Lorenz's tests do this.)
+ */
+void KEEPINRAM(MEMSetChipCode)(int reg,uint8_t d) { chipCode[0x1000 + reg] = c64Cartridge.slow ? 0x02 : d; }
+
+/**
  * @brief      Read an instruction from the chips. The rest of it is put where M65_FETCH looks, until the next.
  *
  * @return     It, or $02 if this isn't the chips.

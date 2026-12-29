@@ -67,7 +67,7 @@ static void KEEPINRAM(_Zero)(CIA *c,int n,int64_t at) {
     c->flags |= 1 << n;
     if (is8521) c->interruptAt = at + (c->readAt == at - 1);
     else {
-        if (c->mask & (1 << n)) c->interruptAt = at + 1;
+        if ((c->mask & (1 << n)) && c->interruptAt > at + 1) c->interruptAt = at + 1; // (With a latch of 0, it is 0 in every cycle.)
         if (n == 1) c->isHidden = c->readAt == at - 1;
     }
     if ((c->control[n] & ONCE) || t->onceTill == at) { t->running = false;t->count = t->latch;c->control[n] &= ~START; }
@@ -117,8 +117,9 @@ int64_t KEEPINRAM(CIANext)(void) {
     for (int i = 0;i < 2;i++) {
         const CIA *c = i ? &cia2 : &cia1;
         for (int n = 0;n < 2;n++) {
-            const bool matters = (c->mask & (1 << n)) || (n == 0 && (c->control[1] & COUNT_A));
-            if (matters && c->timer[n].running && c->timer[n].zero + IRQ_DELAY < next) next = c->timer[n].zero + IRQ_DELAY;
+            const bool counts = n == 0 && (c->control[1] & COUNT_A);
+            const int64_t at = c->timer[n].zero + IRQ_DELAY + !(is8521 || counts);  // (Not before it can be seen)
+            if ((counts || (c->mask & (1 << n))) && c->timer[n].running && at < next) next = at;
         }
         if (c->interruptAt < CIA_NEVER && c->interruptAt + IRQ_DELAY < next) next = c->interruptAt + IRQ_DELAY;
         if (c->countAt < CIA_NEVER && c->countAt + IRQ_DELAY < next) next = c->countAt + IRQ_DELAY;

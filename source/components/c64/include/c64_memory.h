@@ -56,6 +56,8 @@ void MEMPortTime(int64_t now);                                                  
 uint8_t MEMPort(void);                                                              // What $0001 puts out
 uint8_t MEMPeek(uint16_t a);                                                        // As the 6510 sees it, but the RAM under the chips
 void MEMPoke(uint16_t a,uint8_t d);                                                 // Always the RAM
+#define MEM_CHIP_CODE   (0x11)                                                      // $D000 to $D010, where the sprites are
+void MEMSetChipCode(int reg,uint8_t d);                                             // One has been written
 void MEMStore(uint16_t a,uint8_t d);                                                // As a 6510 instruction does
 
 void CPUReset6510(void);
