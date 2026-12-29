@@ -1,0 +1,34 @@
+# The tests
+
+All need the PC version built first (`make emulator` in `source/c64`), and run on the PC. None needs the board.
+
+| | Against | How long | |
+| --- | --- | --- | --- |
+| `make -C source/components/c64/test test` | The PLA's published table | Seconds | The memory map in each of its 32 modes, and the port |
+| `make -C source/components/cpu6502/test test` | Published tests for each opcode, which it downloads the first time | Seconds | The 6502 |
+| `make -C source/components/sid/test test` | Worked out | Seconds | Frequencies, envelopes, the ADSR bug |
+| `source/tests/timing/timing.py` | VICE's `x64sc` | 5 seconds | Chips, read at every cycle after something starts. `-ntsc`, and `-8521` for the newer CIAs |
+| `source/tests/timing/pictures.py` | VICE's `x64sc` | 6 seconds | The VIC's picture, each pixel. `-ntsc`. `-k <directory>` keeps what it drew |
+| `source/tests/cartridges/cartridges.py` | VICE's `x64sc` | 15 seconds | Each type of banked cartridge, made by it |
+| `source/tests/tapes/tapes.py` | What was put on the tape | Some seconds | Tapes that it makes, with each kind of loader, quickly and as slowly as a real one |
+| `source/tests/relative.py` | The disks' formats | Some seconds | Relative files in directories and each kind of image |
+
+The scripts take part of a test's name, to run only those. `timing`, `pictures` and `cartridges` need VICE, at `/aux/builds/svn-mirror/vice`.
+
+`source/tests/sanity` measures the CPU alone, on the board. `source/tests/testdisplay` shows a picture to set the display up by.
+
+## When they were last run : 29th December 2026
+
+| | |
+| --- | --- |
+| Memory | 33,925 tests, 0 wrong |
+| 6502 | 186,544 tests, 0 wrong |
+| SID | 0 wrong |
+| `timing.py` | 55 of 55 the same as VICE : PAL, NTSC and 8521 |
+| `pictures.py` | 26 of 26 the same |
+| `cartridges.py` | 16 the same. 5 differ, only in what was in RAM before it was written, or where there is nothing : Final Cartridge 3, Action Replay, KCS, Atomic Power and EasyFlash |
+| `tapes.py` | 26 of 26 |
+| `relative.py` | 12 of 12 |
+| Windows, under Wine | BASIC, and `PRINT 6*7` |
+
+Games are in `../validation.md`.

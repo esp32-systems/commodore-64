@@ -27,7 +27,8 @@ static int64_t now = 0;
 static uint8_t _Read(uint16_t a,int left) { return 0xC1; }
 static void _Write(uint16_t a,uint8_t d,int left) { chipWritten = a; }
 static int64_t _Now(int left) { return now; }
-static const C64CHIPS chips = { _Read,_Write,NULL,_Now };
+static void _Motor(bool on,int left) { }
+static const C64CHIPS chips = { _Read,_Write,NULL,_Now,_Motor };
 
 uint8_t MEMTestRead(uint16_t a);                                                    // (In c64_memory.c, for this)
 void MEMTestWrite(uint16_t a,uint8_t d);

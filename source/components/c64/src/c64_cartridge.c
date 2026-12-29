@@ -201,7 +201,7 @@ static void KEEPINRAM(_Set)(int bank,bool exrom,bool game) {
     C64CARTRIDGE *c = &c64Cartridge;
     if (bankCount != 0) bank %= bankCount;
     const uint8_t *low = lows[bank],*high = highs[bank];
-    if (type == CRT_OCEAN || type == CRT_ACTION_REPLAY) { if (low == NULL) low = high;if (high == NULL) high = low; }
+    if (type == CRT_OCEAN || type == CRT_ACTION_REPLAY || type == CRT_ATOMIC) { if (low == NULL) low = high;if (high == NULL) high = low; }
     c->bank = bank;
     c->low = (low != NULL) ? low : blank;c->high = (high != NULL) ? high : blank;
     c->exrom = exrom;c->game = game;
@@ -323,9 +323,9 @@ bool KEEPINRAM(CARWrite)(uint16_t a,uint8_t d) {
                 _Set((d >> 3) & 3,true,true);c->high = c->ram = ram;c->ramHigh = true;MEMChanged();
                 return true;
             }
-            if (d & 4) locked = true;
             _Change((d >> 3) & 3,!(d & 2),(d & 1) != 0);
-            if ((d & 0x20) && !locked) { c->ram = ram;c->low = ram;MEMChanged(); }
+            if (d & 0x20) { c->ram = ram;c->low = ram;MEMChanged(); }
+            if (d & 4) locked = true;                                               // It stays as this left it.
             return true;
         case CRT_EASY_FLASH:
             if (io2) { ram[a & 0xFF] = d;return true; }

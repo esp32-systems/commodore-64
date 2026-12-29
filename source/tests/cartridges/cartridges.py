@@ -18,7 +18,7 @@
 #       (VICE is the directory with x64sc, and VICEDATA its ROMs), and the two pictures are compared.
 #
 #       What is in RAM as it starts, and what is read where there is nothing, are shown as they are, and are
-#       different : final3 (one number), action (two) and easy (its RAM until it is written, and one number).
+#       different : final3 and kcs (one number), action (two), atomic (four) and easy (its RAM until it is written, and one number).
 #
 import concurrent.futures,os,struct,subprocess,sys,tempfile
 from PIL import Image
@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 C64 = os.path.join(HERE,"../../../build/c64")
 VICE = os.environ.get("VICE","/usr/bin");DATA = os.environ.get("VICEDATA","/usr/share/vice")
 ENV = dict(os.environ,SDL_VIDEODRIVER = "dummy",SDL_AUDIODRIVER = "dummy")
-MAYDIFFER = ("final3","action","easy")
+MAYDIFFER = ("final3","action","easy","kcs","atomic")
 work = tempfile.mkdtemp()
 
 def seq(addr,vals): return [('w',addr,v) for v in vals]
@@ -48,7 +48,10 @@ T={
  'rex':(12,0,1,1,'L',[('r',0xDE00,0),('r',0xDF00,0),('r',0xDFC0,0),('r',0xDF00,0)]),
  'final1':(13,0,0,1,'F',[('r',0xDE00,0),('r',0xDF00,0),('w',0xDE00,0),('w',0xDF00,0)]),
  'final3':(3,0,0,4,'F',seq(0xDFFF,[0x40,0x41,0x42,0x43,0x50,0x60,0x70,0x41,0x01,0x43,0x02,0xC2,0x43])),
- 'action':(1,0,1,4,'L',seq(0xDE00,[0,8,0x10,0x18,1,9,2,0x20,0x28,0])),
+ 'action':(1,0,1,4,'L',seq(0xDE00,[0,8,0x10,0x18,1,9,2,0x20,0x28,0,8,4,0x18])),
+ 'kcs':(2,0,0,1,'LH',[('w',0xDE00,0),('r',0xDE00,0),('w',0xDE02,0),('r',0xDE02,0),('r',0xDE00,0),('w',0xDF20,0x5A)]),
+ 'atomic':(9,0,1,4,'L',seq(0xDE00,[0,8,0x10,0x18,1,9,2,0x20,0x28,0x22,0x2A,0,8,4,0x18])),
+ 'epyx':(10,0,1,1,'L',[('r',0xDE00,0),('r',0xDF00,0),('r',0xDE00,0)]),
  'easy':(32,1,0,64,'LH',[('w',0xDE02,v) for v in (7,6,5,4,0,1,2,3,0x87)]+[('w',0xDE00,5),('w',0xDE02,6),('w',0xDE00,63),('w',0xDE00,0),('w',0xDF10,0x5A),('r',0xDF10,0),('w',0xDE00,3),('w',0xDE02,5),('w',0xDE02,7)]),
 }
 SRC='''

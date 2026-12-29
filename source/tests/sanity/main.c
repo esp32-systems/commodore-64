@@ -19,7 +19,8 @@ extern const uint32_t loops_size,dormann_size;
 static uint8_t _ReadChip(uint16_t a,int left) { return 0xFF; }
 static void _WriteChip(uint16_t a,uint8_t d,int left) { }
 static int64_t _Now(int left) { return 0; }
-static const C64CHIPS chips = { _ReadChip,_WriteChip,NULL,_Now };
+static void _Motor(bool on,int left) { }
+static const C64CHIPS chips = { _ReadChip,_WriteChip,NULL,_Now,_Motor };
 
 static const struct { const char *name;uint16_t start; } programs[] = {
     { "ordinary",0x2000 },{ "changing banks",0x2400 },{ "8K of ROM",0x2800 } };

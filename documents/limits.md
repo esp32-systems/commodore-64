@@ -1,0 +1,29 @@
+# Limits
+
+What it doesn't do, and what differs from a real one. As of 29th December 2026.
+
+## What isn't there
+
+- Saving to tape. SAVE to a disk works.
+- A 1571 or 1581 with its own CPU. A D71 or D81 works by the KERNAL's routines only, so a game with its own loader has to be on a D64 or G64.
+- A 1541 as drive 9, 10 or 11. While drive 8 is one, those aren't there.
+- The user port, printers, light pens, paddles, a second SID, and expansion RAM (the REU).
+- Cartridges : an EasyFlash can be read but not written, and the Expert isn't done. The kinds that are done are in `c64_cartridge.c`.
+
+## Where it differs
+
+- **The CPU runs a whole instruction at a time.** Each access is given its own cycle, so nearly nothing can tell.
+- **The VIC is drawn a line at a time**, with what changed in that line. `source/tests/timing` compares it with VICE's x64sc : all 55 tests of what is read, and all 26 pictures, are the same, at 50Hz and 60Hz.
+- **Turbo** isn't cycle exact at all, and the VIC doesn't stop the CPU in it.
+- **The SID's mixed waveforms** are worked out, not measured from a chip. The filter is a usual 6581's, and they were all different. Voice 3, read by a program, doesn't have sync or ring modulation from voice 2. Sound is about 36ms behind the picture.
+- **When LOAD is caught, the KERNAL reads differently** in a few places. A program that adds it up may say that it is bad. Nothing is caught when tapes and the 1541 load "As a real one".
+
+## Tapes
+
+- Dragon's Kingdom loads with "Fast", but not "As a real one".
+- A `.t64` has only the files, so it is always quick, and a game that loads more parts with its own loader can't find them.
+
+## The display
+
+- A 50Hz C64 on a 60Hz display has one frame in five shown twice, so scrolling isn't smooth. "Display" in the menu makes it 50Hz, if the monitor can.
+- The owner has seen the scrolling text on Turrican 2's title judder with the display at 50Hz too. Why isn't known yet.
