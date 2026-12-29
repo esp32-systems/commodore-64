@@ -2,7 +2,7 @@
 
 For whoever picks this up, a person or an AI. Read it first, then `plans.md`, which says what is done and what isn't, and `../todo.md` for what is left.
 
-**It works on the PC and on the board** (29th December 2026). Turrican 2, Mayhem in Monsterland and Robocop 2 have been played on the board, at full speed. It isn't on GitHub, as the owner hasn't asked for that.
+**It works on the PC and on the board** (29th December 2026). `../validation.md` says which games have been played, on each. It is on GitHub, and public (`github.md`).
 
 ## What it is
 
@@ -28,6 +28,7 @@ A Commodore 64 : a 6510, 64K, a VIC-II, two CIAs, a SID, a 1541 and a datasette.
 - **After a quick block from tape the ROM finishes the job**, in the interrupt that would have read the last byte. Cyberload counts on how long that takes.
 - **The 1541 is on core 1 on the board, but core 0 runs it too**, when a program looks at the serial bus. `_Take()` and `_Leave()` in `drive1541.c` say whose turn it is. It never goes past the C64's own time.
 - **The three frame buffers aren't lined up alike in memory**, so each has its own `phases[]` in `display.c`, and its rows are built for it.
+- **What is in RAM at the start matters.** `_FillRAM()` in `c64_machine.c`. Denniffia and Up'n Down's cartridge each need a 0 in one place.
 - **A line has to be fetched before it ends.** `VICEndLine()` and `VICWrite()` see to it. Without that Turrican 2 jumps by 8 lines.
 
 ## Traps

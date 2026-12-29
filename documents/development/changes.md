@@ -2,7 +2,7 @@
 
 What has changed, newest first.
 
-## Not released yet
+## 29th December 2026 : version 1.0
 
 The first version. It was made from the Commodore 128 emulator on 29th December 2026. What it has that the C128's C64 mode hadn't then :
 

@@ -4,14 +4,15 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 
 ## On the PC
 
-- The 2000 games, and those of the first pass that failed (`validation.md`).
-- Test Drive, Summer Games and California Games, into play.
+- The games that weren't got into play, one by one, against x64sc (`validation.md`).
 
 ## On the board
 
 **Only when the owner says that it can be used.**
 
-- Why about one frame in a second takes core 0 from 24 to 32ms in Robocop 2, though it now draws all 50.
+- Robocop 2 shows about 4 frames in 1000 twice, and Gryzor too. It is probably core 1 being late with the drawing ; find out, and make it quicker.
+- Katakis, Uridium, Wizball and Gryzor run, but it wasn't shown that they answer the joystick. Licence to Kill (a tape) wasn't got past its title, nor Impossible Mission 2 finished.
+- More of the hardest games : 15 were tried, of the 50 first meant.
+- The speed at 60Hz, with `cores`. Only `PRINT 6*7` was tried.
 - Loading with something moving on the screen, which draws 33 frames of 50 in Turrican 2.
-- The rest of the hardest games, and their speeds. Myth was black.
-- Tapes.
+- Somebody listening to the sound.

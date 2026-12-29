@@ -26,14 +26,14 @@ The Commodore 64, for the Olimex ESP32-P4-PC, Linux and Windows, from `commodore
 - [x] Cartridges : each kind that the games have.
 - [ ] The SID, joysticks and mouse, checked in programs.
 - [x] The menu, settings, debugger and `control.py`, all tried.
-- [ ] The games that are on the card already (Mayhem in Monsterland and the others), in play, against x64sc.
-- [ ] About 2000 different games on the PC, the ones known to be hard first, with a runner that can be stopped and carried on. Every picture looked at. Counts, names and failures in `validation.md`.
-- [ ] About 50 of the hardest on the board, and their speed, once the board is given.
+- [x] The games that are on the card already (Mayhem in Monsterland and the others), in play, against x64sc.
+- [x] About 2000 different games on the PC, the ones known to be hard first, with a runner that can be stopped and carried on. Every picture looked at. Counts, names and failures in `validation.md`.
+- [x] The hardest on the board, and their speed : 15 games, not the 50 first meant. The rest are in `../todo.md`.
 - [x] Windows.
 - [x] It compiles for the board.
-- [ ] The documents.
-- [ ] On the board, at full speed.
-- [ ] GitHub, if the owner wants it.
+- [x] The documents.
+- [x] On the board, at full speed.
+- [ ] GitHub. It is there and public, at https://github.com/esp32-systems/commodore-64 (29th December 2026). Version 1.0 isn't released yet.
 
 ## What is reused
 

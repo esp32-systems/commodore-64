@@ -27,4 +27,5 @@ What it doesn't do, and what differs from a real one. As of 29th December 2026.
 
 - A 50Hz C64 on a 60Hz display has one frame in five shown twice, so scrolling isn't smooth. "Display" in the menu makes it 50Hz, if the monitor can.
 - What is pressed is seen up to 10ms later than it could be, as a frame is given that long to be drawn. That is what keeps the picture steady.
+- On the board, a few frames are shown twice in some games : 4 in 1000 in Robocop 2 and Gryzor.
 - While a game loads with its own loader and has something moving, some frames aren't drawn on the board : in Turrican 2's, 33 of 50. The 1541 and the C64 are both being run then.
