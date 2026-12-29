@@ -834,12 +834,14 @@ void KEEPINRAM(C64RunFrame)(bool draw) {
 }
 
 /**
- * @brief      What is in RAM when a C64 is turned on : 4 bytes of 0 and 4 of $FF in turn, the other way up in each 16K.
- *             Some unpackers use what is there (Denniffia's). And the last game can't be left in it, as the KERNAL
- *             starts what is at $8000 if it has CBM80 there.
+ * @brief      What is in RAM when a C64 is turned on : 4 bytes of $FF and 4 of 0 in turn, the other way up from $8000 to
+ *             $BFFF. Real ones differ, by their RAM chips, and some programs use what is there. This is x64sc's, but for
+ *             the first 16K : Denniffia's unpacker needs its 0s above $8000, and Up'n Down's cartridge has interrupts
+ *             before it sets $0314, so it needs a 0 there. And the last game can't be left in it, as the KERNAL starts
+ *             what is at $8000 if it has CBM80 there.
  */
 static void _FillRAM(void) {
-    for (int a = 0;a < 0x10000;a++) c64Memory.ram[a] = ((((a + 2) >> 2) ^ (a >> 14)) & 1) ? 0xFF : 0;
+    for (int a = 0;a < 0x10000;a++) c64Memory.ram[a] = ((((a + 2) >> 2) & 1) == ((a >> 14) == 2)) ? 0xFF : 0;
 }
 
 /**
