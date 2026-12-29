@@ -32,9 +32,9 @@ static uint64_t startTime = 0,framesSince = 0;                                  
 static C64STATISTICS statistics;
 
 /**
- * @brief      Keep in step with the display, if its frames are as long as the C64's (or nearly) : each is begun a
- *             little before the display gets to it. Drawing is quicker than that is shown, and later than the one
- *             before, so a picture is never seen half drawn.
+ * @brief      Keep in step with the display, if its frames are as long as the C64's (or nearly) : each is begun
+ *             the same time before the display's sync. It takes from 5 to 20ms to be drawn, and the display changes to
+ *             it about 21ms after it began, or the frame before's time. So each is shown once, however long it takes.
  */
 #define BEFORE_US       (1800)                                                      // Before the display's sync
 #define NEARLY_US       (100)                                                       // How different they can be

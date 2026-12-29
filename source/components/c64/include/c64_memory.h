@@ -35,6 +35,7 @@ typedef struct {
     int bank;
     const uint8_t *low,*high;                                                       // 8K each
     uint8_t *ram;                                                                   // Instead of low, and it can be written
+    bool ramHigh;                                                                   // (Instead of high)
 } C64CARTRIDGE;
 extern C64CARTRIDGE c64Cartridge;
 uint8_t CARReadLow(uint16_t a);

@@ -40,6 +40,8 @@
 //      TURBO [<n>]                 OK <n> : 0 or 1
 //      TYPE <text>                 Type it, as the C64 has its keys
 //      CARTRIDGE [<name>]          OK <name> : what is in, or put one in, or - for none. Then RESET
+//      DISPLAY [1|3]               How drawing has kept up since the last one (DSPTIMING), or use so many frame buffers
+//      FREEZE                      Press the cartridge's button, if it has one
 //      TAPE [<name>] [0-2]         OK <percent> <1 PLAY is down, 2 turning> <name> : the tape, or put one in, or - for
 //                                  none. 0 is STOP, 1 PLAY and 2 rewinds it
 //      START <file>                Restart, and start whatever it has : a program, tape, disk or cartridge
@@ -55,6 +57,10 @@
 //      REPORT <type> <id> <data>   Pretend that a USB device sent this : D (its descriptor), G
 //                                  (a pad), U (unplugged) or M (mouse). id is its VID and PID
 //      STATS                       OK <us> <cycles> <us busy> <frames> <drawn> <free memory>
+//      PICTURE <file>              The display, a third of the size, to a .ppm on the PC (the PC only)
+//      BRANCH <frames> <file> <n>  Run that many frames more than once, from here, each with another joystick held : none, then
+//                                  left, right, up and down in port 2, then in port 1 : the first n of them. The last
+//                                  picture of each is <file>0.ppm and so on. This one doesn't move on (not on Windows)
 //      SOUND                       OK <data> : the last 10ms played, 16 bit samples, left, right
 //      TASKS                       OK <name>:<core>:<us>, ... since the last TASKS (the board)
 //      LINE <y>                    OK <count><colour>... : a line of the display (720), count 3
@@ -64,6 +70,11 @@
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
+#if defined(RUNTIME) && !defined(_WIN32)
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#endif
 #include "control_module.h"
 #include "hid_module.h"
 #include "hid_module_local.h"
@@ -403,12 +414,71 @@ static void _Joystick(void) {
     _Reply("OK");
 }
 
+#if defined(RUNTIME) && !defined(_WIN32)
+/**
+ * @brief      The display as it is now, a third of the size : each of the C64's pixels once.
+ */
+static bool _WritePicture(const char *name) {
+    FILE *f = fopen(name,"wb");
+    if (f == NULL) return false;
+    fprintf(f,"P6\n%d %d\n255\n",DSP_WIDTH / 3,DSP_HEIGHT / 3);
+    for (int y = 1;y < DSP_HEIGHT / 3 * 3;y += 3) {
+        const uint8_t *p = (const uint8_t *)DSPGetFrameBuffer() + y * DSP_WIDTH * 3 + 3;
+        for (int x = 0;x < DSP_WIDTH / 3;x++,p += 9) { fputc(p[2],f);fputc(p[1],f);fputc(p[0],f); }
+    }
+    return fclose(f) == 0;
+}
+
+static void _Picture(void) {
+    char name[FS_MAXFILENAMESIZE+1];
+    if (!_Name(1,name)) { _Error("arguments",0);return; }
+    VIDRedraw();C64RunFrame(true);
+    if (_WritePicture(name)) _Reply("OK"); else _Error("file",0);
+}
+
+static void _Branch(void) {
+    static const uint8_t held[] = { 0,0x14,0x18,0x11,0x12,0x04,0x08,0x01,0x02 };    // The direction, and $10 for port 2
+    char name[FS_MAXFILENAMESIZE+1],full[FS_MAXFILENAMESIZE+16];
+    uint32_t frames,count;
+    if (!_Number(1,&frames) || !_Name(2,name) || !_Number(3,&count) || count > sizeof(held)) { _Error("arguments",0);return; }
+    fflush(NULL);
+    for (uint32_t i = 0;i < count;i++) {
+        const pid_t child = fork();
+        if (child < 0) { _Error("fork",0);return; }
+        if (child == 0) {
+            KEYHoldJoystick((held[i] & 0x10) ? 1 : 0,held[i] & 0x0F);
+            KEYSetJoystick(0,0xFF);KEYSetJoystick(1,0xFF);                          // (The main loop would.)
+            for (uint32_t n = 0;n + 1 < frames;n++) C64RunFrame(false);
+            VIDRedraw();C64RunFrame(true);
+            snprintf(full,sizeof(full),"%s%d.ppm",name,(int)i);
+            _exit(_WritePicture(full) ? 0 : 1);
+        }
+        int status;
+        waitpid(child,&status,0);
+    }
+    _Reply("OK");
+}
+#endif
+
 static void _Type(void) {
     int count = _Bytes(1,data,MAX_DATA - 1);
     if (count < 0) { _Error("arguments",0);return; }
     data[count] = '\0';
     KEYType((char *)data);
     _Reply("OK");
+}
+
+static void _Display(void) {
+    uint32_t n;
+    DSPTIMING t;
+    if (argumentCount > 1) {
+        if (!_Number(1,&n) || (n != 1 && n != 3)) { _Error("arguments",0);return; }
+        VIDFlush();DSPSetBuffers(n);VIDRedraw();
+    }
+    DSPGetTiming(&t);
+    _Reply("OK");
+    const int values[] = { t.buffers,t.frames,t.longest,t.lateLines,t.margin,t.worstLine,t.repeated,t.missed,t.spare };
+    for (int i = 0;i < 9;i++) _AddText(" %d",values[i]);
 }
 
 static void _Speed(void) {
@@ -584,7 +654,13 @@ static void _Execute(void) {
     else if (strcmp(word,"START") == 0) _Start();
     else if (strcmp(word,"SCREEN") == 0) _Screen();
     else if (strcmp(word,"CARTRIDGE") == 0) _Cartridge();
+    else if (strcmp(word,"DISPLAY") == 0) _Display();
+    else if (strcmp(word,"FREEZE") == 0) { if (CARFreeze()) _Reply("OK"); else _Error("it has no button",0); }
     else if (strcmp(word,"1541") == 0) { _Reply("OK");_AddText(" %X",D41Position()); }
+    #if defined(RUNTIME) && !defined(_WIN32)
+    else if (strcmp(word,"PICTURE") == 0) _Picture();
+    else if (strcmp(word,"BRANCH") == 0) _Branch();
+    #endif
     else if (strcmp(word,"PAUSE") == 0) { C64Pause(true);C64DrawNextFrame();_Reply("OK"); }
     else if (strcmp(word,"RESUME") == 0) { C64Pause(false);_Reply("OK"); }
     else if (strcmp(word,"RUN") == 0) _Run();

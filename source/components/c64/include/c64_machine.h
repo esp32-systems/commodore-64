@@ -79,6 +79,8 @@ const char *CARWhere(void);                                                     
 void CARReset(void);
 int CARRead(uint16_t a);                                                            // $DE00-$DFFF, -1 for nothing
 bool CARWrite(uint16_t a,uint8_t d);
+bool CARFreeze(void);                                                               // Its button, if it has one
+void CARLine(void);
 
 //      c64_program.c
 bool PRGRunFile(const char *path);                                                  // Restart, and start whatever it has. On the storage

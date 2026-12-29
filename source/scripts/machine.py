@@ -15,6 +15,7 @@
 # *******************************************************************************************
 # *******************************************************************************************
 
+import time
 from control import *
 
 NAME = "the Commodore 64"
@@ -60,6 +61,24 @@ def TapeCommand(link,storage,words,args):
 def Cart(link,storage,words,args):
     ShowIn("cartridge",Text(link.Command(CART_WORD,*[ Given(w) for w in words ],timeout = 60)).replace(",",", "))
     if words: link.Command("RESET")
+
+@Command("freeze","press the cartridge's button, if it has one","media")
+def Freeze(link,storage,words,args):
+    link.Command("FREEZE")
+
+@Command("display [seconds] [1|3]","how drawing keeps up with the display (default : 10 seconds), or change its frame buffers first",words = (0,2))
+def DisplayCommand(link,storage,words,args):
+    link.Command("DISPLAY",*words[1:])
+    time.sleep(float(words[0]) if words else 10)
+    buffers,frames,longest,late,margin,line,repeated,missed,spare = [ int(v) for v in link.Command("DISPLAY").split() ]
+    if buffers == 0:
+        print("(The PC's window is drawn all at once.)")
+        return
+    print("{0} frame buffer{1}, {2} frames drawn, the longest in {3}us".format(buffers,"" if buffers == 1 else "s",frames,longest))
+    if buffers == 1:
+        print("{0} lines were late. The worst was line {1}, {2}us {3}".format(late,line,abs(margin),"late" if margin < 0 else "early"))
+    else:
+        print("{0} were shown again, {1} were never shown, and one was ready only {2}us before it was wanted".format(repeated,missed,spare))
 
 @Command("turbo [0|1]","the 6510 as fast as it will go, or not",words = (0,1))
 def TurboCommand(link,storage,words,args):

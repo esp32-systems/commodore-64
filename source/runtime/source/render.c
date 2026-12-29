@@ -66,6 +66,11 @@ void DSPRowOutput(uint8_t *row,int x,int width,int y,int rows) {
     for (int r = 0;r < rows;r++) memcpy(frameBuffer + (y + r) * DSP_STRIDE + x,row + x,width);
 }
 
+int DSPStartFrame(void) { return 0; }                                               // (There is only one here.)
+void DSPShowFrame(void) { }
+void DSPSetBuffers(int count) { }
+void DSPGetTiming(DSPTIMING *t) { memset(t,0,sizeof(DSPTIMING)); }
+
 /**
  * @brief      Show the frame buffer, scaled to fit the window.
  *

@@ -159,8 +159,9 @@ static void _Make(MAP *m,int port) {
             if (a >= 0x8000 && a < 0xA000) { read = (uintptr_t)c->low - 0x8000;if (c->ram != NULL) write = read; }
             if (a >= 0xE000) read = (uintptr_t)c->high - 0xE000;
         } else if (c->exrom) {
-            if (a >= 0x8000 && a < 0xA000 && (port & 3) == 3) { read = (uintptr_t)c->low - 0x8000;if (c->ram != NULL) write = read; }
+            if (a >= 0x8000 && a < 0xA000 && (port & 3) == 3) { read = (uintptr_t)c->low - 0x8000;if (c->ram != NULL && !c->ramHigh) write = read; }
             if (a >= 0xA000 && a < 0xC000 && is16K) read = (port & 2) ? (uintptr_t)c->high - 0xA000 : ram;
+            if (a >= 0xA000 && a < 0xC000 && is16K && c->ramHigh && (port & 2)) write = read;
         }
         uintptr_t code = read;
         if (c->slow && a >= 0x8000 && a < 0xA000 && c->exrom && (port & 3) == 3) { read = 0;code = CHIPCODE(a); }

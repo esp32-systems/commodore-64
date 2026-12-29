@@ -10,7 +10,7 @@
 // *******************************************************************************************
 //
 //      Core 0 queues a copy of each line's VICLINE as it ends, and core 1 draws it. The PC draws it at once.
-//      A line the same as it was in the last frame isn't drawn.
+//      A line the same as what is in the frame buffer already isn't drawn. (There are three, used in turn.)
 //
 //      Its 384 x 240 is shown 3 x 3, so 1152 x 720 in the middle of 1280 x 720.
 //
@@ -31,9 +31,10 @@
 #define LEFT            ((DSP_WIDTH - VIC_WIDTH * 3) / 2 * DSP_BYTES_PER_PIXEL)
 
 static bool drawing = false;
-static volatile bool redraw = true;                                                 // The next frame, all of it
-static VICLINE *seen;                                                               // The last frame's
-static bool *sideOpen;                                                              // The side border is off after a line
+#define ALL             ((1 << DSP_BUFFERS) - 1)
+static int redraw = ALL;                                                            // A bit for each frame buffer to be drawn all again
+static VICLINE *lines;                                                              // What is in each frame buffer
+static bool *wasOpen;                                                               // The side border is off after a line
 
 static void *_Allocate(int size,bool internal) {
     #ifdef RUNTIME
@@ -48,27 +49,31 @@ static inline int _Size(const VICLINE *l) { return offsetof(VICLINE,change) + l-
 /**
  * @brief      Draw a line, if it isn't what is there already.
  */
-static void KEEPINRAM(_Do)(const VICLINE *l) {
+static void KEEPINRAM(_Draw)(const VICLINE *l,int y) {
     static bool all = false,sideChanged = false;
-    static uint32_t pixels[VIC_WIDTH];
-    const int y = l->line - VIC_TOP;
-    if (y == 0) { all = redraw;redraw = false;sideChanged = false; }
+    static VICLINE *seen;                                                           // This frame buffer's
+    static bool *sideOpen;
+    if (y == 0) {
+        const int n = DSPStartFrame();
+        seen = lines + n * VIC_HEIGHT;sideOpen = wasOpen + n * VIC_HEIGHT;
+        all = (__atomic_fetch_and(&redraw,~(1 << n),__ATOMIC_SEQ_CST) >> n) & 1;
+        sideChanged = false;
+    }
+    if (seen == NULL) return;                                                       // (Not from the top)
     const int size = _Size(l);
     if (!all && !sideChanged && memcmp(&seen[y],l,size) == 0) return;
     memcpy(&seen[y],l,size);
     bool open = (y > 0) ? sideOpen[y - 1] : false;
-    VICDraw(l,pixels,&open);
-    sideChanged = open != sideOpen[y];sideOpen[y] = open;
     uint8_t *buffer = DSPRowBuffer();
-    uint32_t *to = (uint32_t *)(buffer + LEFT);
-    const uint32_t *from = pixels;
-    for (int i = 0;i < VIC_WIDTH / 4;i++,from += 4,to += 9) {                       // 4 pixels are 9 words.
-        const uint32_t a = from[0],b = from[1],c = from[2],d = from[3];
-        to[0] = a | (a << 24);to[1] = (a >> 8) | (a << 16);to[2] = (a >> 16) | (b << 8);
-        to[3] = b | (b << 24);to[4] = (b >> 8) | (c << 16);to[5] = (c >> 16) | (c << 8);
-        to[6] = c | (d << 24);to[7] = (d >> 8) | (d << 16);to[8] = (d >> 16) | (d << 8);
-    }
+    VICDraw(l,(uint32_t *)(buffer + LEFT),&open);
+    sideChanged = open != sideOpen[y];sideOpen[y] = open;
     DSPRowOutput(buffer,LEFT,VIC_WIDTH * 3 * DSP_BYTES_PER_PIXEL,y * 3,3);
+}
+
+static void KEEPINRAM(_Do)(const VICLINE *l) {
+    const int y = l->line - VIC_TOP;
+    _Draw(l,y);
+    if (y == VIC_HEIGHT - 1) DSPShowFrame();
 }
 
 // *******************************************************************************************
@@ -156,11 +161,11 @@ static bool _QueueInitialise(void) {
 // *******************************************************************************************
 
 bool VIDInitialise(void) {
-    seen = _Allocate(VIC_HEIGHT * sizeof(VICLINE),false);sideOpen = _Allocate(VIC_HEIGHT * sizeof(bool),true);
-    return seen != NULL && sideOpen != NULL && _QueueInitialise();
+    lines = _Allocate(DSP_BUFFERS * VIC_HEIGHT * sizeof(VICLINE),false);wasOpen = _Allocate(DSP_BUFFERS * VIC_HEIGHT * sizeof(bool),true);
+    return lines != NULL && wasOpen != NULL && _QueueInitialise();
 }
 
-void VIDRedraw(void) { redraw = true; }
+void VIDRedraw(void) { __atomic_store_n(&redraw,ALL,__ATOMIC_SEQ_CST); }
 
 void VIDStartFrame(bool draw) { drawing = draw; }
 

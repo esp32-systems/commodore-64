@@ -65,6 +65,6 @@ bool VICIsBad(int line);                                                        
 uint8_t VICSpritesNext(void);                                                       // Which will be fetched at the end of the line
 void VICSetInterrupt(bool on);                                                      // The machine has this.
 
-void VICDraw(const VICLINE *l,uint32_t *to,bool *open);                             // VIC_WIDTH pixels, $RRGGBB
+void VICDraw(const VICLINE *l,uint32_t *to,bool *open);                             // Three times as wide, as the display has it
 void VICCollide(const VICLINE *l,uint8_t *sprites,uint8_t *background);
 extern const uint32_t vicColours[16];                                               // $RRGGBB

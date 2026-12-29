@@ -195,6 +195,7 @@ static void _ChangePads(int direction) { INPSetFirstPort((INPGetFirstPort() + di
 static void _Browse(int what);
 static void _BrowseCartridge(void) { _Browse(CARTRIDGE); }
 static void _Cartridge(char *buffer,int size) { snprintf(buffer,size,"%s",CARWhere()[0] ? _Last(CARWhere()) : "None"); }
+static void _Freeze(void) { if (CARFreeze()) _Close(); else _Say("This one has no button"); }
 static char lastStart[FS_MAXFILENAMESIZE+1] = "";                                   // Where it was
 static void _BrowseStart(void) { _Browse(START); }
 static void _BrowseTape(void) { _Browse(TAPE); }
@@ -222,6 +223,7 @@ static const ITEM items[] = {
     { "Player (left rewinds)",_Player,_ChangePlayer,NULL },
     { "Tapes load",_TapesLoad,_ChangeTapesLoad,NULL },
     { "Cartridge",_Cartridge,NULL,_BrowseCartridge },
+    { "Cartridge's button",NULL,NULL,_Freeze },
     { "Drive 8 is",_Real,_ChangeReal,NULL },
     { "The 1541 loads",_Loading,_ChangeLoading,NULL },
     #ifndef RUNTIME

@@ -15,7 +15,7 @@
 //      The file is kept in memory, and banks are pointers into it. c64_memory.c makes its maps from
 //      c64Cartridge, so changing bank is changing that, and MEMChanged().
 //
-//      Not here : the freezers' buttons, and writing to an EasyFlash's flash.
+//      Not here : writing to an EasyFlash's flash, and the Expert, whose program is in its RAM.
 //
 
 #include <stdlib.h>
@@ -28,12 +28,13 @@
 #include "esp_heap_caps.h"
 #endif
 
-enum { CRT_NORMAL = 0,CRT_ACTION_REPLAY = 1,CRT_FINAL_3 = 3,CRT_SIMONS = 4,CRT_OCEAN = 5,CRT_FUN_PLAY = 7,CRT_SUPER_GAMES = 8,
-       CRT_WESTERMANN = 11,CRT_REX = 12,CRT_FINAL_1 = 13,CRT_SYSTEM_3 = 15,CRT_DINAMIC = 17,CRT_ZAXXON = 18,CRT_MAGIC_DESK = 19,
+enum { CRT_NORMAL = 0,CRT_ACTION_REPLAY = 1,CRT_KCS = 2,CRT_FINAL_3 = 3,CRT_SIMONS = 4,CRT_OCEAN = 5,CRT_FUN_PLAY = 7,CRT_SUPER_GAMES = 8,
+       CRT_ATOMIC = 9,CRT_EPYX = 10,CRT_WESTERMANN = 11,CRT_REX = 12,CRT_FINAL_1 = 13,CRT_SYSTEM_3 = 15,CRT_DINAMIC = 17,CRT_ZAXXON = 18,CRT_MAGIC_DESK = 19,
        CRT_COMAL = 21,CRT_EASY_FLASH = 32 };
 
 #define BANKS       (128)
 #define SIZE_8K     (0x2000)
+#define EPYX_LINES  (8)                                                             // It lets go after 512 cycles
 #define MAX_SIZE    (0x110000)                                                      // An EasyFlash's, and more
 
 C64CARTRIDGE c64Cartridge;
@@ -45,6 +46,7 @@ static uint8_t *file,*blank,*ram;
 static int type;
 static bool startExrom,startGame;                                                   // Low
 static bool locked;
+static int idle;                                                                    // Lines since an Epyx was used
 static char where[FS_MAXFILENAMESIZE + 1];
 
 static uint8_t *_Allocate(int size) {
@@ -114,9 +116,10 @@ static bool _ReadCRT(int size) {
             break;
         case CRT_OCEAN:                                                             // (Some files say they are 8K.)
             startExrom = true;startGame = bankCount <= 32;break;
-        case CRT_ACTION_REPLAY: case CRT_REX:                                       // How they start, whatever the file has
+        case CRT_ACTION_REPLAY: case CRT_REX: case CRT_ATOMIC: case CRT_EPYX: // How they start, whatever the file has
             startExrom = true;startGame = false;break;
         case CRT_FINAL_1: case CRT_FINAL_3: case CRT_WESTERMANN: case CRT_COMAL: case CRT_SUPER_GAMES: case CRT_SIMONS:
+        case CRT_KCS:
             startExrom = startGame = true;break;
         case CRT_EASY_FLASH:
             startExrom = false;startGame = true;break;
@@ -202,7 +205,7 @@ static void KEEPINRAM(_Set)(int bank,bool exrom,bool game) {
     c->bank = bank;
     c->low = (low != NULL) ? low : blank;c->high = (high != NULL) ? high : blank;
     c->exrom = exrom;c->game = game;
-    c->ram = NULL;
+    c->ram = NULL;c->ramHigh = false;
 }
 
 /**
@@ -211,9 +214,9 @@ static void KEEPINRAM(_Set)(int bank,bool exrom,bool game) {
 void CARReset(void) {
     c64Cartridge.present = where[0] != '\0';
     if (!c64Cartridge.present) return;
-    locked = false;
+    locked = false;idle = 0;
     _Set(0,startExrom,startGame);
-    c64Cartridge.slow = type == CRT_ZAXXON;
+    c64Cartridge.slow = type == CRT_ZAXXON || type == CRT_EPYX;
 }
 
 static void KEEPINRAM(_Change)(int bank,bool exrom,bool game) {
@@ -232,7 +235,14 @@ int KEEPINRAM(CARRead)(uint16_t a) {
     const bool io2 = a >= 0xDF00;
     if (!c->present || bankCount == 0) return -1;
     switch (type) {
-        case CRT_ACTION_REPLAY:
+        case CRT_KCS:
+            if (!io2) { const int d = c->low[0x1E00 + (a & 0xFF)];_Change(0,!(a & 2),false);return d; }
+            return (a & 0x80) ? ((c->exrom ? 0 : 0x80) | (c->game ? 0 : 0x40)) : ram[a & 0x7F];
+        case CRT_EPYX:
+            if (io2) return c->low[a & 0x1FFF];
+            idle = 0;if (!c->exrom) _Change(0,true,false);
+            break;
+        case CRT_ACTION_REPLAY: case CRT_ATOMIC:
             if (io2 && !locked) return ((c->ram != NULL) ? c->ram : c->low)[a & 0x1FFF];
             break;
         case CRT_FINAL_3:
@@ -303,9 +313,16 @@ bool KEEPINRAM(CARWrite)(uint16_t a,uint8_t d) {
             if (!(d & 0x40)) C64PressNMI();
             if (d & 0x80) locked = true;                                            // (It only hides the register.)
             return true;
-        case CRT_ACTION_REPLAY:
+        case CRT_KCS:
+            if (!io2) _Change(0,!(a & 2),true); else if (!(a & 0x80)) ram[a & 0x7F] = d;
+            return true;
+        case CRT_ACTION_REPLAY: case CRT_ATOMIC:
             if (io2) { if (c->ram != NULL) c->ram[a & 0x1FFF] = d;return true; }
             if (locked) return true;
+            if (type == CRT_ATOMIC && (d & 0xE7) == 0x22) {                         // This is its own : its RAM is at $A000.
+                _Set((d >> 3) & 3,true,true);c->high = c->ram = ram;c->ramHigh = true;MEMChanged();
+                return true;
+            }
             if (d & 4) locked = true;
             _Change((d >> 3) & 3,!(d & 2),(d & 1) != 0);
             if ((d & 0x20) && !locked) { c->ram = ram;c->low = ram;MEMChanged(); }
@@ -320,9 +337,33 @@ bool KEEPINRAM(CARWrite)(uint16_t a,uint8_t d) {
 }
 
 /**
+ * @brief      The button of one that stops a program : it becomes an Ultimax's, so that the NMI is its own.
+ *
+ * @return     false if this one hasn't one.
+ */
+bool CARFreeze(void) {
+    C64CARTRIDGE *c = &c64Cartridge;
+    if (!c->present) return false;
+    if (type != CRT_ACTION_REPLAY && type != CRT_ATOMIC && type != CRT_FINAL_3 && type != CRT_KCS) return false;
+    locked = false;
+    _Set(type == CRT_KCS ? 0 : c->bank,false,true);
+    if (type == CRT_ACTION_REPLAY || type == CRT_ATOMIC) c->ram = ram,c->low = ram;
+    MEMChanged();C64PressNMI();
+    return true;
+}
+
+/**
+ * @brief      A line has gone. An Epyx's ROM goes when nothing has read it for a time.
+ */
+void KEEPINRAM(CARLine)(void) {
+    if (type == CRT_EPYX && c64Cartridge.exrom && ++idle > EPYX_LINES) _Change(0,false,false);
+}
+
+/**
  * @brief      Read $8000 to $9FFF, for those whose bank depends on it (slow is set).
  */
 uint8_t CARReadLow(uint16_t a) {
+    if (type == CRT_EPYX) { idle = 0;return c64Cartridge.low[a & 0x1FFF]; }
     const int bank = (a >> 12) & 1;                                                 // Zaxxon's
     if (bank != c64Cartridge.bank && highs[bank] != NULL) { c64Cartridge.bank = bank;c64Cartridge.high = highs[bank];MEMChanged(); }
     return (lows[0] != NULL) ? lows[0][a & 0x1FFF] : 0xFF;

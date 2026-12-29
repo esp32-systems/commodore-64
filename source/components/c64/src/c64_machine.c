@@ -789,6 +789,7 @@ void KEEPINRAM(C64RunFrame)(bool draw) {
         _RunTo(lineStart + C64_LINE);
         VIDEndLine(line);
         D41Advance(clock);MEMPortTime(clock);
+        if (c64Cartridge.slow) CARLine();
         lineStart += C64_LINE;
     }
     CIAFrame(&cia1);CIAFrame(&cia2);

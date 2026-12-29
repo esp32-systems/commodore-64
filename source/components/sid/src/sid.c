@@ -96,7 +96,7 @@ static const uint16_t rates[16] = { 9,32,63,95,149,220,267,313,392,977,1954,3126
 /**
  * @brief      The envelope takes a step.
  */
-static void _Step(VOICE *v,const uint8_t *r) {
+static void KEEPINRAM(_Step)(VOICE *v,const uint8_t *r) {
     if (v->state != ATTACK && ++v->exponent < v->slow) return;
     v->exponent = 0;
     if (v->stuck) return;
@@ -190,7 +190,7 @@ static inline __attribute__((always_inline)) uint32_t _Wave(VOICE *v,const VOICE
 /**
  * @brief      A register is written.
  */
-static void _Write(VOICE *voices,uint8_t *regs,int reg,uint8_t d,int first,bool is8580) {
+static void KEEPINRAM(_Write)(VOICE *voices,uint8_t *regs,int reg,uint8_t d,int first,bool is8580) {
     const uint8_t before = regs[reg];
     if (reg >= 21 || reg % 7 != 4 || reg / 7 < first) { regs[reg] = d;return; }
     VOICE *v = &voices[reg / 7 - first];
@@ -208,7 +208,7 @@ static void _Write(VOICE *voices,uint8_t *regs,int reg,uint8_t d,int first,bool 
     }
 }
 
-static void _ResetVoice(VOICE *v) {
+static void KEEPINRAM(_ResetVoice)(VOICE *v) {
     memset(v,0,sizeof(VOICE));
     v->noise = 0x7FFFF8;v->state = RELEASE;v->slow = 1;v->stuck = true;
 }
@@ -320,7 +320,7 @@ void SIDAdvance(int64_t now) { SET(machineTime,(uint32_t)now); }
  * @brief      Move a SID on, and add what it puts out. A voice is 1 from top to bottom, and in a 6581 it is about
  *             a half when silent : that, times the volume, is how digis are heard.
  */
-static float _Sound(SID *s,uint32_t cycles,bool is8580) {
+static float KEEPINRAM(_Sound)(SID *s,uint32_t cycles,bool is8580) {
     const uint8_t *r = s->reg;
     for (int i = 0;i < 3;i++) _Advance(&s->voice[i],r + i * 7,cycles,is8580);
     for (int i = 0;i < 3;i++) if ((r[i * 7 + 4] & 2) && s->voice[(i + 2) % 3].rose) s->voice[i].phase = 0; // Sync
@@ -344,7 +344,7 @@ static float _Sound(SID *s,uint32_t cycles,bool is8580) {
     return direct * (float)(mode & 15) * (1.0f / 15.0f);
 }
 
-static void _Apply(const EVENT *e) {
+static void KEEPINRAM(_Apply)(const EVENT *e) {
     SID *s = &sids[e->chip];
     if (e->reg != RESET_EVENT) { _Write(s->voice,s->reg,e->reg,e->data,0,chips[e->chip].is8580);return; }
     for (int i = 0;i < 3;i++) _ResetVoice(&s->voice[i]);
@@ -361,7 +361,7 @@ static inline void _Writes(uint32_t until) {
     }
 }
 
-static void _Make(int16_t *stereo,int frames,uint32_t step,uint32_t until) {
+static void KEEPINRAM(_Make)(int16_t *stereo,int frames,uint32_t step,uint32_t until) {
     for (;frames > 0;frames--) {
         float left = 0.0f,right = 0.0f;
         for (int i = 0;i < STEPS;i++) {
@@ -384,7 +384,7 @@ static void _Make(int16_t *stereo,int frames,uint32_t step,uint32_t until) {
     }
 }
 
-void SIDFill(int16_t *stereo,int frames) {
+void KEEPINRAM(SIDFill)(int16_t *stereo,int frames) {
     static float average = PLAY_BEHIND;
     const uint32_t now = GET(machineTime);
     int32_t behind = (int32_t)(now - playTime);
