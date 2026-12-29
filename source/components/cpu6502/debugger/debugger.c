@@ -59,7 +59,7 @@ static bool startStopped = false,started = false;
 static bool stepRequest = false,resetRequest = false,runRequest = false;
 static bool runOnRelease = false;                                                   // Run when the key that asked is up.
 static uint32_t lastKeyCheck,lastDraw;
-static bool wasDown[256];
+static volatile bool pressed[256];                                                   // Since they were last looked at : DBGKeyPressed()
 
 /**
  * @brief      The machine's part : reading memory, its own lines, and resetting it.
@@ -135,7 +135,7 @@ static void _Stop(void) {
     dbg.codeAddress = DBGGetPC();
     DBGPlatformSound(false);
     dbg.showing = true;
-    for (int i = 0;i < 256;i++) wasDown[i] = KBDIsUSBKeyDown(i);                    // (Scroll Lock is.)
+    for (int i = 0;i < 256;i++) pressed[i] = false;                                 // (Those were for the machine.)
     _Redraw();
     lastDraw = COMClock() - REDRAW;                                                 // (The machine's time isn't known until
                                                                                     // this returns, so it is drawn again then.)
@@ -186,6 +186,18 @@ static const uint8_t hexKeys[16] = {
 };
 
 /**
+ * @brief      A key has been pressed. (This is in the keyboard's task.) It is kept until the debugger looks, so one that is
+ *             let go again before that isn't missed.
+ */
+void DBGKeyPressed(uint8_t code) { pressed[code] = true; }
+
+static bool _Take(uint8_t code) {
+    const bool was = pressed[code];
+    if (was) pressed[code] = false;
+    return was;
+}
+
+/**
  * @brief      Check the keys (at most once a millisecond), acting on those that have gone
  *             down.
  */
@@ -193,9 +205,9 @@ static void _Keys(void) {
     uint32_t now = COMClock();
     if (now == lastKeyCheck) return;
     lastKeyCheck = now;
-    bool keys[256];
-    for (int i = 0;i < 256;i++) keys[i] = KBDIsUSBKeyDown(i);
-    #define PRESSED(k)  (keys[k] && !wasDown[k])
+    bool keys[256],hit[256];
+    for (int i = 0;i < 256;i++) { hit[i] = _Take(i);keys[i] = KBDIsUSBKeyDown(i); }
+    #define PRESSED(k)  (hit[k])
     bool changed = false;
     if (dbg.running) {
         if (PRESSED(KEY_SCROLLLOCK)) _Stop();
@@ -236,7 +248,6 @@ static void _Keys(void) {
         bool showing = !keys[KEY_TAB];                                              // TAB held : the display.
         if (showing != dbg.showing) { dbg.showing = showing;changed = true; }
     }
-    for (int i = 0;i < 256;i++) wasDown[i] = keys[i];
     if (changed) _Redraw();
 }
 

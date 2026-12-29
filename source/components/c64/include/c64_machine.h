@@ -98,6 +98,7 @@ void KEYWaitForRelease(void);                                                   
 uint8_t KEYReadA(uint8_t a,uint8_t b);                                              // CIA 1's ports, from what they put out
 uint8_t KEYReadB(uint8_t a,uint8_t b);
 bool KEYRestore(void);
+void KEYTapRestore(void);
 void KEYType(const char *text);
 bool KEYIsTyping(void);
 bool KEYIsWaiting(void);                                                            // BASIC, or INPUT, wants a key.

@@ -65,6 +65,7 @@ static const uint8_t keypad[][2] = {
 
 static uint8_t matrix[ROWS];                                                        // Bit clear : pressed
 static bool restore = false;
+static volatile bool isTapped = false;                                              // RESTORE has been pressed since the last frame
 static uint8_t pads[2] = { 0xFF,0xFF },joystick[2] = { 0xFF,0xFF };                 // Ports 1 and 2
 
 // *******************************************************************************************
@@ -191,6 +192,7 @@ void KEYUpdate(void) {
     }
     _PressTyped();
     restore = KBDIsUSBKeyDown(KEY_PAGEDOWN);
+    if (isTapped) { isTapped = false;restore = true; }
     const bool isCaps = KBDIsUSBKeyDown(KEY_CAPSLOCK);
     if (isCaps && !wasCaps) isLocked = !isLocked;
     wasCaps = isCaps;
@@ -198,6 +200,7 @@ void KEYUpdate(void) {
 }
 
 bool KEYRestore(void) { return restore; }
+void KEYTapRestore(void) { isTapped = true; }                                       // (Even if it is up again by the next frame)
 
 /**
  * @brief      Port B : the columns of the rows that are selected.

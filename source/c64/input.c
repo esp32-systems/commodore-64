@@ -43,11 +43,13 @@ void INPSetFirstPort(int n) { firstPort = (n >= 0 && n <= BOTH_PORTS) ? n : 1; }
 static void _KeyChanged(uint8_t code,uint8_t modifiers,bool isDown) {
     if (!isDown || MENKey(code)) return;
     #ifdef CPU_DEBUGGER
+    DBGKeyPressed(code);
     if (DBGIsStopped()) return;                                                     // They are the debugger's.
     #endif
     const bool ctrl = (modifiers & 0x11) != 0;
     if (code == KEY_ESC && ctrl) resetWanted = true;
     if (code == KEY_F12 && ctrl) turboWanted = true;
+    if (code == KEY_PAGEDOWN) KEYTapRestore();
 }
 
 void INPInitialise(void) { KBDSetKeyHandler(_KeyChanged); }

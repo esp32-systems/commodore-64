@@ -20,6 +20,7 @@ The first version. It was made from the Commodore 128 emulator on 29th December 
 - The key that chooses something in the menu isn't seen by the C64 when the menu closes. An Action Replay started that way showed its freezer.
 - The 1541 no longer holds up the C64 on the board : core 0 runs it for itself when a program looks at the bus.
 - A line is fetched before it ends, even if a bad line holds up an instruction until then. Turrican 2's title and status area jumped by 8 lines without it.
+- A quick tap of Scroll Lock, the debugger's other keys or Page Down (RESTORE) isn't missed. They were only looked at now and then.
 - `control.py display` says how long core 0's longest frame was, and why frames weren't drawn.
 - A program that reads the KERNAL finds what is really there, and not the marks that drives and tapes are caught by. Space Gun's cartridge was black without it.
 - A `.t64`'s file can go under all of the ROMs and the chips, up to `$FFFD`. Thruster Ball, Ocean Conqueror and Twin Kingdom Valley need it.

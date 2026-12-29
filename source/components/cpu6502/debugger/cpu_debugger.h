@@ -33,5 +33,6 @@ void DBGStartStopped(void);                                                     
 int DBGExecute(int cycles);                                                         // Whichever CPU is running, under the debugger
 bool DBGIsShowing(void);                                                            // The debugger's screen is on the display.
 bool DBGIsStopped(void);
+void DBGKeyPressed(uint8_t code);
 int DBGStepOverAddress(uint16_t address);                                           // After a JSR there, else -1.
 void DBGAfterReset(void);                                                           // Call it when the CPU has been reset.
