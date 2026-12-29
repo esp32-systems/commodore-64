@@ -20,7 +20,7 @@ The Commodore 64, for the Olimex ESP32-P4-PC, Linux and Windows, from `commodore
 - [x] The framework and the machine, from the C128, without its MMU, Z80, VDC and C128 mode. **Done when** BASIC runs, at 50Hz and 60Hz.
 - [x] The VIC-II is a 6569 or 6567R8. **Done when** `timing.py` and `pictures.py` agree with x64sc.
 - [x] The CIAs are 6526s or 8521s.
-- [x] Tapes. **Done when** the KERNAL's loader, and each common kind of turbo loader, load as they do at a real one's speed. Of 44 real tapes, only Dragon's Kingdom doesn't load as a real one (it does quickly), and Crystals of Carus doesn't load here or in x64sc.
+- [x] Tapes. **Done when** the KERNAL's loader, and each common kind of turbo loader, load as they do at a real one's speed. Of 44 real tapes, only Dragon's Kingdom doesn't load as a real one (it does quickly). Crystals of Carus and Mad Doctor don't load to the end here or in x64sc.
 - [x] Starting any file, from the menu, `-start` and `control.py`.
 - [ ] Disks, compared with x64sc over a varied sample.
 - [x] Cartridges : each kind that the games have.

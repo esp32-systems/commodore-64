@@ -20,7 +20,7 @@ What it doesn't do, and what differs from a real one. As of 29th December 2026.
 
 ## Tapes
 
-- Dragon's Kingdom loads with "Fast", but not "As a real one".
+- Dragon's Kingdom loads with "Fast", but not "As a real one". x64sc stops at the same loader. Crystals of Carus, and Mad Doctor, don't load to the end here or in x64sc, so their files may be bad.
 - A `.t64` has only the files, so it is always quick, and a game that loads more parts with its own loader can't find them.
 
 ## The display

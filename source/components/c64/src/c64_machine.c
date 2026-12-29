@@ -137,7 +137,7 @@ static int tapeReads = 0,serialReads = 0;                                       
  * @brief      The waves that have come by now.
  */
 static void KEEPINRAM(_TapeTo)(int64_t now) {
-    while (TAPNext() <= now + ahead) { TAPStep();CIAFlag(&cia1,4); }
+    while (TAPNext() <= now + ahead) { const int64_t at = TAPNext();TAPStep();CIAPinFell(&cia1,at); }
 }
 
 #define MOST_LOOP       (10)                                                        // Instructions
@@ -676,7 +676,7 @@ static void KEEPINRAM(_RunTo)(int64_t to) {
         if (turning) {
             const int64_t falls = TAPNext() - ahead;
             if (falls <= clock) { _TapeTo(clock);continue; }
-            if (falls < next) next = falls;
+            if (falls + CIAInterruptDelay() < next) next = falls + CIAInterruptDelay();
         }
         const bool watching = turning && _Watch();
         if (watching && next > clock + 1) next = clock + 1;                         // An instruction at a time
@@ -706,6 +706,7 @@ static void KEEPINRAM(_RunTo)(int64_t to) {
         if (now != rate) { rate = now;over = 0; }
         static const uint8_t sooner[8] = { 0,1,VECTOR_SOONER,0,0 };                 // (By M65_LAST_xx)
         between = used > 0;
+        if (turning) _TapeTo(clock);
         CIARunAfter(clock + ahead,between ? sooner[cpu6510.last & 7] : 0);
         between = false;
     }

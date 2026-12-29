@@ -6,6 +6,7 @@ What has changed, newest first.
 
 The first version. It was made from the Commodore 128 emulator on 29th December 2026. What it has that the C128's C64 mode hadn't then :
 
+- A wave from the tape is seen to the cycle, as x64sc sees it. Before, an interrupt could be an instruction late, so the KERNAL now and then lost its place in a tape that runs a little fast : Cosmic Pirate, Everyone's a Wally and Mercenary.
 - **Tapes** : `.tap` files, wave by wave, and `.t64`. The waiting is taken out of any loader, or they load as a real one does.
 - **One item in the menu starts any file.**
 - **PAL and NTSC C64s with their own VIC (6569 or 6567) and 6526 CIAs**, or 8521s.

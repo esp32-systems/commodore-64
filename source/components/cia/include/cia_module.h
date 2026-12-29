@@ -65,5 +65,7 @@ void CIARun(int64_t now);
 void CIARunAfter(int64_t now,int more);                                             // more : the last instruction looked sooner
 void CIAFrame(CIA *c);                                                              // Time of day, 50 a second
 void CIAFlag(CIA *c,int bit);                                                       // 3 serial, 4 the FLAG pin
+void CIAPinFell(CIA *c,int64_t at);
+int CIAInterruptDelay(void);
 static inline uint8_t CIAOutA(const CIA *c) { return c->portA | ~c->directionA; }
 static inline uint8_t CIAOutB(const CIA *c) { return c->portB | ~c->directionB; }

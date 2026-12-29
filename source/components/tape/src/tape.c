@@ -31,8 +31,7 @@
 #endif
 
 #define HEADER          (20)                                                        // A .tap's
-#define PART_UNIT       (2)                                                         // A byte counts whole units of 8 cycles : what it leaves out, about
-#define ZERO_GAP        (20000)                                                     // Version 0's zero, in cycles
+#define ZERO_GAP        (2500)                                                      // Version 0's zero, in cycles : too long for a byte
 #define MOST_TAPE       (8 * 1024 * 1024)
 #define T64_HEADER      (64)
 #define T64_ENTRY       (32)
@@ -62,7 +61,7 @@ static int shortWave = 0;
 static int32_t _NextLength(void) {
     if (position >= size) return 0;
     int64_t n = tape[position++] * 8;
-    if (n != 0) n += PART_UNIT; else {
+    if (n == 0) {
         n = ZERO_GAP;
         if (version > 0) {
             if (position + 3 > size) return 0;

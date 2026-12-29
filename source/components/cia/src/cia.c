@@ -39,6 +39,7 @@
 #define SENT_DELAY      (4)                                                         // From the last but one, to its flag
 #define ALARM           (0x80)                                                      // (B's) Writing sets the alarm
 
+#define FLAG_PIN        (4)                                                         // Its bit in the flags
 #define MASK_DELAY      (2)                                                         // From its mask being written, a 6526's interrupt
 
 CIA cia1,cia2;
@@ -55,6 +56,23 @@ static void KEEPINRAM(_CheckAt)(CIA *c,bool early) {
 static void _Check(CIA *c) { _CheckAt(c,false); }
 
 void CIAFlag(CIA *c,int bit) { c->flags |= 1 << bit;_Check(c); }
+
+/**
+ * @brief      The FLAG pin has fallen (a wave from the tape). It is seen as exactly as a timer's end is, as the KERNAL times
+ *             waves with little to spare.
+ *
+ * @param      c     The CIA
+ * @param[in]  at    When it fell
+ */
+void KEEPINRAM(CIAPinFell)(CIA *c,int64_t at) {
+    c->flags |= 1 << FLAG_PIN;
+    if ((is8521 || (c->mask & (1 << FLAG_PIN))) && c->interruptAt > at + !is8521) c->interruptAt = at + !is8521;
+}
+
+/**
+ * @return     From something happening, how long it is until an instruction can end and see its interrupt.
+ */
+int KEEPINRAM(CIAInterruptDelay)(void) { return IRQ_DELAY + !is8521; }
 
 static int _Count(const CIATIMER *t,int64_t now) {
     if (!t->running) return t->count;
