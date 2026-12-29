@@ -422,7 +422,7 @@ static bool _QuickTape(void) {
     if ((z[0x314] | (z[0x315] << 8)) != C64_K_TAPE_IRQ) return false;
     const int start = z[0xC1] | (z[0xC2] << 8),size = (z[0xAE] | (z[0xAF] << 8)) - start;
     if (size <= 0) return false;
-    if (TAPHasWaves() && start <= 0x315 && start + size > 0x314) return false;      // It takes that interrupt over : Hawkeye.
+    if (TAPHasWaves() && start <= 0x315 && start + size > 0x314) return false;      // It has the tape's own interrupt in it : Hawkeye.
     uint8_t *data = malloc(MOST_BLOCK);                                             // (External memory, on the board)
     if (data == NULL) return false;
     const bool ok = TAPReadBlock(data,MOST_BLOCK,size) != 0;
