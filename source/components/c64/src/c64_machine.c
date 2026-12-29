@@ -348,24 +348,21 @@ int C64Get1541Loading(void) { return loading1541; }
 //
 //      The KERNAL calls STOP for each byte. A program that starts itself by being loaded over its vector is given the rest of
 //      the file that way, and can send it somewhere else : F-14 Tomcat does. That has to be the KERNAL's own loading.
+//      If the vector still leads into the KERNAL, only the key has been turned off, as many do (Turrican), and it needn't be.
 //
 #define STOP_VECTOR     (0x328)
-#define KERNAL_STOP     (0xF6ED)
+#define KERNAL_ROM      (0xE000)
 
 static bool _ChangesStop(const uint8_t *data,int start) {
-    if ((MEMPeek(STOP_VECTOR) | (MEMPeek(STOP_VECTOR + 1) << 8)) != KERNAL_STOP) return true;
-    uint8_t sector[256];
+    uint8_t sector[256],vector[2] = { MEMPeek(STOP_VECTOR),MEMPeek(STOP_VECTOR + 1) };
     memcpy(sector,data,sizeof(sector));
     for (int from = 4;start <= STOP_VECTOR + 1;from = 2) {
         const int last = (sector[0] == 0) ? sector[1] : 255;
-        for (int i = from;i <= last;i++,start++) {
-            if (start == STOP_VECTOR && sector[i] != (KERNAL_STOP & 0xFF)) return true;
-            if (start == STOP_VECTOR + 1 && sector[i] != (KERNAL_STOP >> 8)) return true;
-        }
+        for (int i = from;i <= last;i++,start++) if (start == STOP_VECTOR || start == STOP_VECTOR + 1) vector[start - STOP_VECTOR] = sector[i];
         if (sector[0] == 0) break;
         D41ReadSector(sector[0],sector[1],sector);
     }
-    return false;
+    return (vector[0] | (vector[1] << 8)) < KERNAL_ROM;
 }
 
 static bool _QuickLoad(void) {

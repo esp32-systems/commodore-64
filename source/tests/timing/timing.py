@@ -28,6 +28,7 @@ MORE = 2 if NTSC else 0                                                      # C
 HERE = ["-ntsc"] if NTSC else ["-pal"]
 if CIA == "1": HERE.append("-8521")
 RESULTS = 0x6000
+MOST = 40                                                                   # Tests in a program, so that it ends before $3F00, which they use
 
 def Timer(base,latch): return f"""
     lda #0
@@ -197,7 +198,7 @@ TESTS = [                                                                   # Na
     ("Serial register's interrupt : when",50,BLANK,FREE + StartA(3,"$51") + Set("$dc0d","$88") + "    cli\n" + Set("$dc0c",0x55) + "    #delay 25\n",IRQGET),
 ]
 
-START = f"more = {MORE}\n" + """
+START = f"more = {MORE}\nresults = {RESULTS}\n" + """
     * = $0801
     .word next,10
     .byte $9e
@@ -249,7 +250,7 @@ start sei
     sta $d016
     lda #$14
     sta $d018
-    lda #$60
+    lda #>results
     sta zp+1
     lda #<handler
     sta $fffe
@@ -358,7 +359,7 @@ end
 def Build(tests,folder,pad = 0):                                            # pad moves them all on, if a delay crosses a page
     source,program = os.path.join(folder,"t.asm"),os.path.join(folder,"t.prg")
     with open(source,"w") as f:
-        f.write(START + f"    .fill {pad},$ea\n" + "".join(Test(n,t) for n,t in enumerate(tests)) + "done lda #$37\n    sta $01\n    lda #$1b\n    sta $d011\nstop jmp stop\n")
+        f.write(START + f"    .fill {pad},$ea\n" + "".join(Test(n,t) for n,t in enumerate(tests)) + "done lda #$37\n    sta $01\n    lda #$1b\n    sta $d011\nstop jmp stop\n    .cerror * > $3f00, \"the program has reached the sprites\"\n")
     r = subprocess.run(["64tass","-a","--quiet","--labels=" + os.path.join(folder,"t.lbl"),"-o",program,source],capture_output = True,text = True)
     if "a page is crossed" in r.stderr and pad < 60: return Build(tests,folder,pad + 4)
     if r.returncode != 0: sys.exit(r.stderr[:2000])
@@ -384,14 +385,20 @@ def Vice(program,stop,folder):
     if not os.path.exists(dump): sys.exit("VICE didn't finish")
     return open(dump,"rb").read()
 
-def Main():
-    words = [w for w in sys.argv[1:] if w != "-v"]
-    tests = [t for t in TESTS if not words or words[0].lower() in t[0].lower()]
+def Both(tests):                                                            # What each read, here and in VICE
     with tempfile.TemporaryDirectory() as folder:
         program,stop = Build(tests,folder)
         with concurrent.futures.ThreadPoolExecutor() as pool:
             one,other = pool.submit(Here,program,folder,sum(t[1] for t in tests) * 2 + 600),pool.submit(Vice,program,stop,folder)
-            here,vice = one.result(),other.result()
+            size = sum(t[1] * t[4].count("jsr put") for t in tests)
+            return one.result()[:size],other.result()[:size]
+
+def Main():
+    words = [w for w in sys.argv[1:] if w != "-v"]
+    tests = [t for t in TESTS if not words or words[0].lower() in t[0].lower()]
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        parts = list(pool.map(Both,[tests[i:i + MOST] for i in range(0,len(tests),MOST)]))
+    here,vice = b"".join(p[0] for p in parts),b"".join(p[1] for p in parts)
     at,wrong = 0,0
     for name,cycles,mode,start,read in tests:
         size = cycles * read.count("jsr put")
