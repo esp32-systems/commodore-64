@@ -70,11 +70,12 @@ def Freeze(link,storage,words,args):
 def DisplayCommand(link,storage,words,args):
     link.Command("DISPLAY",*words[1:])
     time.sleep(float(words[0]) if words else 10)
-    buffers,frames,longest,late,margin,line,repeated,missed,spare = [ int(v) for v in link.Command("DISPLAY").split() ]
+    buffers,frames,longest,late,margin,line,repeated,missed,spare,slowest,behind,busy = [ int(v) for v in link.Command("DISPLAY").split() ]
     if buffers == 0:
         print("(The PC's window is drawn all at once.)")
         return
     print("{0} frame buffer{1}, {2} frames drawn, the longest in {3}us".format(buffers,"" if buffers == 1 else "s",frames,longest))
+    print("The longest frame took core 0 {0}us. {1} weren't drawn as it was late, and {2} as the last was still being drawn".format(slowest,behind,busy))
     if buffers == 1:
         print("{0} lines were late. The worst was line {1}, {2}us {3}".format(late,line,abs(margin),"late" if margin < 0 else "early"))
     else:

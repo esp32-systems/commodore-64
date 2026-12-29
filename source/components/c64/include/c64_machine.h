@@ -33,6 +33,8 @@ typedef enum { ROM_BASIC,ROM_KERNAL,ROM_CHARACTERS,ROM_1541,C64_ROMS } C64ROM;
 typedef struct {
     uint64_t cycles,busy;                                                           // CPU cycles, and microseconds
     uint32_t frames,drawn;
+    int longest;                                                                    // Of the frames : microseconds
+    int late,notReady;                                                              // Frames not drawn as it was late, or as the last was still being drawn
     int outOfStep;                                                                  // With the display, microseconds. -1 : not kept
 } C64STATISTICS;
 

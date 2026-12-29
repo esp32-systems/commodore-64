@@ -93,8 +93,9 @@ bool C64Update(void) {
         _KeepInStep(due,frameTime);
         draw = now - due < frameTime || now - lastDrawn >= LATE_US;
     }
+    if (!draw) statistics.late++;
     if (times != 1) draw = now - lastDrawn >= (isLoading ? LOADING_US : SEEN_US);
-    if (!VIDReady()) draw = false;                      // The machine never waits for the picture.
+    if (draw && !VIDReady()) { draw = false;statistics.notReady++; }                // The machine never waits for the picture.
     if (drawNext) { drawNext = false;draw = true; }
     #ifdef CPU_DEBUGGER
     static bool wasShowing = false;                                                 // Don't draw over its screen.
@@ -108,6 +109,7 @@ bool C64Update(void) {
     framesSince++;statistics.frames++;
     const int taken = COMClockMicroseconds() - now;
     statistics.busy += taken;
+    if (taken > statistics.longest) statistics.longest = taken;
     if (times != 0) C64AdjustTurbo(taken,C64_FRAME * 1000000ULL / C64_CLOCK / times * TURBO_PERCENT / 100);
     if (framesLeft != 0) framesLeft--;
     return true;

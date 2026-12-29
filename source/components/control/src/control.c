@@ -40,7 +40,7 @@
 //      TURBO [<n>]                 OK <n> : 0 or 1
 //      TYPE <text>                 Type it, as the C64 has its keys
 //      CARTRIDGE [<name>]          OK <name> : what is in, or put one in, or - for none. Then RESET
-//      DISPLAY [1|3]               How drawing has kept up since the last one (DSPTIMING), or use so many frame buffers
+//      DISPLAY [1|3]               How drawing has kept up since the last one (DSPTIMING, and the frames), or use so many frame buffers
 //      FREEZE                      Press the cartridge's button, if it has one
 //      TAPE [<name>] [0-2]         OK <percent> <1 PLAY is down, 2 turning> <name> : the tape, or put one in, or - for
 //                                  none. 0 is STOP, 1 PLAY and 2 rewinds it
@@ -477,8 +477,10 @@ static void _Display(void) {
     }
     DSPGetTiming(&t);
     _Reply("OK");
-    const int values[] = { t.buffers,t.frames,t.longest,t.lateLines,t.margin,t.worstLine,t.repeated,t.missed,t.spare };
-    for (int i = 0;i < 9;i++) _AddText(" %d",values[i]);
+    C64STATISTICS *s = C64GetStatistics();
+    const int values[] = { t.buffers,t.frames,t.longest,t.lateLines,t.margin,t.worstLine,t.repeated,t.missed,t.spare,s->longest,s->late,s->notReady };
+    s->longest = s->late = s->notReady = 0;
+    for (int i = 0;i < 12;i++) _AddText(" %d",values[i]);
 }
 
 static void _Speed(void) {
