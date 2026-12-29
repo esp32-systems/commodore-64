@@ -24,7 +24,7 @@ The scripts take part of a test's name, to run only those. `timing`, `pictures` 
 | Memory | 33,925 tests, 0 wrong |
 | 6502 | 186,544 tests, 0 wrong |
 | SID | 0 wrong |
-| `timing.py` | 61 of 61 the same as VICE : PAL, NTSC and 8521 |
+| `timing.py` | 63 of 63 the same as VICE : PAL, NTSC and 8521 |
 | `pictures.py` | 26 of 26 the same |
 | `cartridges.py` | 16 the same. 5 differ, only in what was in RAM before it was written, or where there is nothing : Final Cartridge 3, Action Replay, KCS, Atomic Power and EasyFlash |
 | `tapes.py` | 26 of 26 |

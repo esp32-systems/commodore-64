@@ -186,6 +186,8 @@ TESTS = [                                                                   # Na
     ("Sprites hit each other : when",70,SCREEN,Sprites(3,0x40) + "    lda $d01e\n" + Line(0x40),Get("$d01e")),
     ("Serial register's flag, sending",50,BLANK,StartA(9,"$51") + Set("$dc0c",0x55) + "    #delay 130\n",Get("$dc0d")),
     ("Serial register's flag, two sent",50,BLANK,StartA(9,"$51") + Set("$dc0c",0x55) + Set("$dc0c",0xAA) + "    #delay 170\n    lda $dc0d\n    #delay 120\n",Get("$dc0d")),
+    ("Flags cleared by STA with an index",40,BLANK,StartA(20,"$11"),"    ldy #0\n    lda #1\n    sta $dc0d,y\n    lda $dc0d\n    jsr put\n"),
+    ("Flags cleared by STA, before a carry",40,BLANK,StartA(20,"$11"),"    ldy #$80\n    lda #0\n    sta $dc8d,y\n    lda $dc0d\n    jsr put\n"),
     ("Nothing there : a blank line",70,BLANK,BUS + Line(0x20),Get("$de00")),
     ("Nothing there : sprites",70,BLANK,BUS + Sprites(255,0x18) + Line(0x1A),Get("$de00")),
     ("Nothing there : some sprites",70,BLANK,BUS + Sprites(0x52,0x18) + Line(0x1A),Get("$de00")),
