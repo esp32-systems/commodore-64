@@ -4,7 +4,7 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 
 ## On the PC
 
-- Programs that use an REU : only the tests have been run with one.
+- Programs that use an REU, other than Sonic the Hedgehog, which plays.
 - The games that weren't got into play, one by one, against x64sc (`validation.md`).
 
 ## On the board
