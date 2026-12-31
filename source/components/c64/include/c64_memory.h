@@ -51,11 +51,15 @@ typedef struct {
     void (*changed)(void);                                                          // The cartridge's lines or bank
     int64_t (*now)(int left);                                                       // The time
     void (*motor)(bool on,int left);                                                // The datasette's
+    void (*written)(void);                                                          // $FF00 has been, while MEMWatchFF00() is on
 } C64CHIPS;
 
 bool MEMInitialise(const C64CHIPS *chips);                                          // false if there isn't the memory
 void MEMReset(void);
 void MEMChanged(void);                                                              // The cartridge has : work out the maps again
+void MEMWatchFF00(bool on);                                                         // For an REU
+uint8_t MEMReadDMA(uint16_t a);                                                     // As the 6510 would, but for its own port
+void MEMWriteDMA(uint16_t a,uint8_t d);
 void MEMButton(bool on);                                                            // The datasette's PLAY
 void MEMPortTime(int64_t now);                                                      // Now and then : the port's top bits fade
 uint8_t MEMPort(void);                                                              // What $0001 puts out

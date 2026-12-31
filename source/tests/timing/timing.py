@@ -2,7 +2,7 @@
 # *******************************************************************************************
 #
 #       Name :      timing.py
-#       Purpose :   Compares the CIAs' and VIC's timing with VICE's x64sc, to the cycle.
+#       Purpose :   Compares the CIAs', VIC's and REU's timing with VICE's x64sc, to the cycle.
 #       Date :      24th December 2026
 #       Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 #
@@ -28,6 +28,7 @@ MORE = 2 if NTSC else 0                                                      # C
 HERE = ["-ntsc"] if NTSC else ["-pal"]
 if CIA == "1": HERE.append("-8521")
 RESULTS = 0x6000
+MOST_REU = 14                                                               # (They are longer.)
 MOST = 40                                                                   # Tests in a program, so that it ends before $3F00, which they use
 
 def Timer(base,latch): return f"""
@@ -198,6 +199,74 @@ TESTS = [                                                                   # Na
     ("Serial register's interrupt : when",50,BLANK,FREE + StartA(3,"$51") + Set("$dc0d","$88") + "    cli\n" + Set("$dc0c",0x55) + "    #delay 25\n",IRQGET),
 ]
 
+#
+#       The REU. Each test copies between $4000 and it, and count is where in a line it starts. What it does is then read, and how
+#       long it took is seen by CIA 2's timer. CIA 1's or the VIC's interrupt can come as it copies.
+#
+def Reu(length,command,c64 = 0x4000,reu = 0,control = 0,mask = 0):           # All but the command
+    s = "".join(f"    lda #{v}\n    sta $df{r:02x}\n" for r,v in ((2,c64 & 255),(3,c64 >> 8),(4,reu & 255),(5,(reu >> 8) & 255),(6,reu >> 16),(7,length & 255),(8,length >> 8),(9,mask),(10,control)))
+    return s + f"    lda #{command}\n"
+FILL = "    ldx #0\n-   txa\n    eor #$5a\n    sta $4000,x\n    sta $4100,x\n    inx\n    bne -\n"
+READY = "    pha\n;\n"
+SEND = FILL + Reu(0x200,0x90) + "    sta $df01\n    lda $df00\n"                # The REU has it too.
+GO = "    sta $df01\n"
+REGS = "".join(Get(f"$df{r:02x}") for r in range(12))
+def Sum(): return "    ldx #0\n    lda #0\n    clc\n-   adc $4000,x\n    adc #1\n    inx\n    bne -\n    jsr put\n"
+REUIRQ = """
+    sta $df01
+    inc $0400
+    nop
+    nop
+    ldx $dd04
+    nop
+    nop
+    nop
+    sei
+    lda $df00
+    jsr put
+    lda #$7f
+    sta $dc0d
+    lda #0
+    sta $d01a
+    lda save+1
+    jsr put
+"""
+def Kind(n): return ("to it","from it","a swap","a comparison")[n]
+REU = [("REU : registers",1,BLANK,"",REGS),
+       ("REU : registers, written",1,BLANK,Reu(0x1234,0x4F,0x5678,0x9ABCD,0xC0,0) + GO,REGS),
+       ("REU : one half of each written",1,BLANK,SEND + Set("$df02",0x33) + Set("$df05",0x44) + Set("$df08",0x55),REGS)]
+for n in range(4):
+    c = 0x90 + n
+    REU += [(f"REU : {Kind(n)}, blank",70,BLANK,SEND + Reu(20,c) + READY + FREE + Line(0x20) + "    pla\n",GO + Get("$dd04","$df00")),
+            (f"REU : {Kind(n)}, a bad line",70,SCREEN,SEND + "    sta $4003\n    sta $4100\n" * (n != 3) + Reu(40,c) + READY + FREE + Line(0x32) + "    pla\n",GO + Get("$dd04","$df00")),
+            (f"REU : {Kind(n)}, 1 byte, a bad line",70,SCREEN,SEND + Reu(1,c) + READY + FREE + Line(0x32) + "    pla\n",GO + Get("$dd04","$df00")),
+            (f"REU : {Kind(n)}, sprites",70,BLANK,SEND + Reu(50,c) + READY + FREE + Sprites(0x52,0x18) + Line(0x1A) + "    pla\n",GO + Get("$dd04","$df00")),
+            (f"REU : {Kind(n)}, sprite 0",70,BLANK,SEND + Reu(50,c) + READY + FREE + Sprites(1,0x18) + Line(0x1A) + "    pla\n",GO + Get("$dd04","$df00")),
+            (f"REU : {Kind(n)}, sprite 0's first line",70,BLANK,SEND + Reu(50,c) + READY + FREE + Sprites(1,0x1B) + Line(0x1A) + "    pla\n",GO + Get("$dd04","$df00")),
+            (f"REU : {Kind(n)}, sprite 0 begins",70,BLANK,SEND + Reu(50,c) + READY + FREE + Sprites(1,0x1B) + Line(0x1B) + "    pla\n",GO + Get("$dd04","$df00")),
+            (f"REU : {Kind(n)}, the registers after",1,BLANK,SEND + Reu(0x47,c,0x4010,0x10),GO + REGS),
+            (f"REU : {Kind(n)}, and they are loaded",1,BLANK,SEND + Reu(0x47,c | 0x20,0x4010,0x10),GO + REGS),
+            (f"REU : {Kind(n)}, the C64's fixed",1,BLANK,SEND + Reu(0x47,c,0x4010,0x20,0x80),GO + REGS + Sum() + Reu(0x100,0x91) + GO + Sum()),
+            (f"REU : {Kind(n)}, its own fixed",1,BLANK,SEND + Reu(0x47,c,0x4010,0x20,0x40),GO + REGS + Sum() + Reu(0x100,0x91) + GO + Sum()),
+            (f"REU : {Kind(n)}, past 512K",1,BLANK,SEND + Reu(0x20,c,0x4010,0x7FFF8),GO + REGS + Sum() + Reu(0x100,0x91) + GO + Sum()),
+            (f"REU : {Kind(n)}, its interrupt",30,BLANK,FREE + SEND + Reu(9,c,0x4000,0,0,0xE0) + "    cli\n",REUIRQ),
+            (f"REU : {Kind(n)}, a timer's interrupt",60,BLANK,SEND + Reu(30,c) + READY + FREE + Timer("$dc00",25) + Set("$dc0d","$81") + Set("$dc0e","$19") + "    pla\n    cli\n",REUIRQ),
+            (f"REU : {Kind(n)}, the raster's interrupt",70,BLANK,SEND + Reu(40,c) + READY + FREE + Set("$d012","$22") + Set("$d019","$ff") + Set("$d01a",1) + Line(0x21) + "    pla\n    cli\n",REUIRQ)]
+for at in (0,1,17,18,19):                                                   # Of 20
+    REU.append((f"REU : byte {at} of 20 is different",12,BLANK,SEND + Set(f"$40{at:02x}",0) + Reu(20,0x93) + READY + FREE + "    pla\n",GO + Get("$dd04") + REGS))
+REU += [("REU : two bytes at the end are different",12,BLANK,SEND + Set("$4012",0) + Set("$4013",0) + Reu(20,0x93) + READY + FREE + "    pla\n",GO + Get("$dd04") + REGS),
+        ("REU : a comparison's interrupt",30,BLANK,FREE + SEND + Set("$4005",0) + Reu(20,0x93,mask = 0xA0) + "    cli\n",REUIRQ),
+        ("REU : when $FF00 is written",20,BLANK,SEND + Reu(20,0x81) + GO + Set("$4000",0) + FREE + "    lda #$77\n","    ldx $df01\n    sta $ff00\n" + Get("$dd04","$4000","$ff00") + REGS),
+        ("REU : $FF00 written when it isn't to be",1,BLANK,SEND + Reu(20,0x11) + GO + Set("$4000",0),"    sta $ff00\n" + Get("$4000") + REGS),
+        ("REU : INC $DF01",30,BLANK,SEND + Reu(20,0x90) + "    and #$7f\n    sta $df01\n" + READY + FREE + "    pla\n","    asl $df01\n" + Get("$dd04") + REGS),
+        ("REU : the timer, copied each cycle",20,BLANK,SEND + Reu(40,0x90,0xDD04,0x300,0x80) + READY + FREE + "    pla\n",GO + Reu(40,0x91,0x4000,0x300) + GO + Sum() + Get("$4000","$4001","$4027")),
+        ("REU : the raster, copied each cycle",70,SCREEN,SEND + Reu(100,0x90,0xD012,0x300,0x80) + READY + Line(0x32) + "    pla\n",GO + Reu(100,0x91,0x4000,0x300) + GO + Sum() + Get("$4000","$4020","$4050")),
+        ("REU : a timer started by it",20,BLANK,SEND + Set("$4000",0xFF) + Set("$4001",0xFF) + Set("$4002",0x11) + Set("$4003",0x11) + Set("$dd0e",0) + Reu(30,0x91,0xDD0E,0x100,0x80),"    pha\n    lda #$11\n    sta $4000\n    pla\n" + GO + Get("$dd04","$dd0e") + Set("$dd0e",0)),
+        ("REU : page 0, there and back",1,BLANK,SEND + Set("$f0",0x99) + Reu(0x20,0x90,0xE0,0x400) + GO + Set("$f0",0),Reu(0x20,0x91,0xE0,0x400) + GO + Get("$f0")),
+        ("REU : under the ROMs and chips",1,BLANK,SEND + Reu(0x100,0x91,0xD400,0) + GO + Set("$01","$34"),Get("$d400") + Set("$01","$35")),
+        ("REU : a swap, and what is there",1,BLANK,SEND + "    ldx #0\n-   txa\n    sta $4000,x\n    inx\n    bne -\n" + Reu(0x80,0x92,0x4010,8) + GO,Sum() + Reu(0x100,0x91) + GO + Sum())]
+TESTS += REU
+
 START = f"more = {MORE}\nresults = {RESULTS}\n" + """
     * = $0801
     .word next,10
@@ -322,12 +391,14 @@ tests
 
 def Test(n,test):
     name,cycles,mode,start,read = test
+    before = ""
+    if READY in start: before,start = start.split(READY);before += READY    # What takes long is done before a line is waited for.
     return f"""
 test{n} .block
     lda #0
     sta count
 loop
--   bit $d011
+{before}-   bit $d011
     bpl -
     lda #{mode}
     sta $d011
@@ -356,28 +427,30 @@ end
     .bend
 """
 
+ACKNOWLEDGE = ("    lda $dc0d\n    lda #$ff\n","    lda $dc0d\n    lda $df00\n    lda #$ff\n") # The handler, with an REU
+
 def Build(tests,folder,pad = 0):                                            # pad moves them all on, if a delay crosses a page
     source,program = os.path.join(folder,"t.asm"),os.path.join(folder,"t.prg")
     with open(source,"w") as f:
-        f.write(START + f"    .fill {pad},$ea\n" + "".join(Test(n,t) for n,t in enumerate(tests)) + "done lda #$37\n    sta $01\n    lda #$1b\n    sta $d011\nstop jmp stop\n    .cerror * > $3f00, \"the program has reached the sprites\"\n")
+        f.write((START.replace(*ACKNOWLEDGE) if tests[0][0].startswith("REU") else START) + f"    .fill {pad},$ea\n" + "".join(Test(n,t) for n,t in enumerate(tests)) + "done lda #$37\n    sta $01\n    lda #$1b\n    sta $d011\nstop jmp stop\n    .cerror * > $3f00, \"the program has reached the sprites\"\n")
     r = subprocess.run(["64tass","-a","--quiet","--labels=" + os.path.join(folder,"t.lbl"),"-o",program,source],capture_output = True,text = True)
     if "a page is crossed" in r.stderr and pad < 60: return Build(tests,folder,pad + 4)
     if r.returncode != 0: sys.exit(r.stderr[:2000])
     for l in open(os.path.join(folder,"t.lbl")):
         if l.split()[0] == "stop": return program,int(l.split("=")[1].strip().replace("$","0x"),0)
 
-def Here(program,folder,frames):
+def Here(program,folder,frames,reu):
     dump = os.path.join(folder,"here.bin")
     os.makedirs(os.path.join(folder,"store"),exist_ok = True)
-    subprocess.run([C64,*HERE,"-headless","-storage",os.path.join(folder,"store"),"-speed","0","-load",program,"-frames",str(frames),"-dump",dump],
+    subprocess.run([C64,*HERE,*(["-reu","512"] if reu else []),"-headless","-storage",os.path.join(folder,"store"),"-speed","0","-load",program,"-frames",str(frames),"-dump",dump],
                    stdout = subprocess.DEVNULL,timeout = 60)
     return open(dump,"rb").read()[RESULTS:]
 
-def Vice(program,stop,folder):
+def Vice(program,stop,folder,reu):
     dump,commands = os.path.join(folder,"vice.bin"),os.path.join(folder,"commands")
     open(commands,"w").write(f'break exec {stop:04x}\ncommand 1 "bsave \\"{dump}\\" 0 {RESULTS:04x} dfff"\n')
     vice = subprocess.Popen([VICE + "/src/x64sc","-config",os.path.join(folder,"rc"),"-directory",f"{VICE}/data/C64:{VICE}/data/DRIVES:{VICE}/data",
-                    "-console","-VICIImodel",MODEL,"-cia1model",CIA,"-cia2model",CIA,"-sounddev","dummy","-warp","-limitcycles","200000000","-autostartprgmode","1","-moncommands",commands,"-autostart",program],
+                    "-console",*(["-reu","-reusize","512"] if reu else []),"-VICIImodel",MODEL,"-cia1model",CIA,"-cia2model",CIA,"-sounddev","dummy","-warp","-limitcycles","200000000","-autostartprgmode","1","-moncommands",commands,"-autostart",program],
                    env = dict(os.environ,SDL_VIDEODRIVER = "dummy"),stdout = subprocess.DEVNULL,stderr = subprocess.DEVNULL,stdin = subprocess.DEVNULL)
     end = time.time() + 40
     while time.time() < end and vice.poll() is None and not (os.path.exists(dump) and os.path.getsize(dump) == 0xE000 - RESULTS): time.sleep(0.1)
@@ -386,18 +459,24 @@ def Vice(program,stop,folder):
     return open(dump,"rb").read()
 
 def Both(tests):                                                            # What each read, here and in VICE
+    reu = tests[0][0].startswith("REU")
     with tempfile.TemporaryDirectory() as folder:
         program,stop = Build(tests,folder)
         with concurrent.futures.ThreadPoolExecutor() as pool:
-            one,other = pool.submit(Here,program,folder,sum(t[1] for t in tests) * 2 + 600),pool.submit(Vice,program,stop,folder)
+            one,other = pool.submit(Here,program,folder,sum(t[1] for t in tests) * 2 + 600,reu),pool.submit(Vice,program,stop,folder,reu)
             size = sum(t[1] * t[4].count("jsr put") for t in tests)
             return one.result()[:size],other.result()[:size]
+
+def Parts(tests):                                                           # Those that need an REU are run with one, by themselves
+    for reu,most in ((False,MOST),(True,MOST_REU)):
+        some = [t for t in tests if t[0].startswith("REU") == reu]
+        for i in range(0,len(some),most): yield some[i:i + most]
 
 def Main():
     words = [w for w in sys.argv[1:] if w != "-v"]
     tests = [t for t in TESTS if not words or words[0].lower() in t[0].lower()]
     with concurrent.futures.ThreadPoolExecutor() as pool:
-        parts = list(pool.map(Both,[tests[i:i + MOST] for i in range(0,len(tests),MOST)]))
+        parts = list(pool.map(Both,Parts(tests)))
     here,vice = b"".join(p[0] for p in parts),b"".join(p[1] for p in parts)
     at,wrong = 0,0
     for name,cycles,mode,start,read in tests:

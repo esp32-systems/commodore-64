@@ -3,6 +3,7 @@
   -tape <file>       a tape (.tap, .t64 or .prg), on the storage. LOAD presses PLAY
   -slowtape          tapes load as slowly as real ones
   -cart <path>       a cartridge
+  -reu <K>           a RAM Expansion Unit : 128 (a 1700), 256 (a 1764), 512 (a 1750), to 16384
   -turbo             the 6510 as fast as it will go
   -slowdrive         the 1541 loads as slowly as a real one, LOAD too
   -fastdrive         drive 8 isn't a 1541, so is faster

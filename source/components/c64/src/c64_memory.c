@@ -34,6 +34,7 @@
 typedef struct {
     bool made;
     uintptr_t read[64],write[64],code[64];
+    uintptr_t top;                                                                  // write[63], which is 0 if $FF00 is being watched
 } MAP;
 
 #define MAPS            (8)                                                         // LORAM, HIRAM and CHAREN
@@ -51,6 +52,8 @@ static MAP *maps,*map;                                                          
 static const C64CHIPS *chips;
 static uint8_t *nowhere;                                                            // 1K, for what is written there
 static uint8_t *unmapped;                                                           // Where there is nothing
+static bool watching = false;                                                       // $FF00
+static uint8_t under[2];                                                            // The RAM under the 6510's port
 
 static void *_Allocate(size_t size,bool internal) {
     #ifdef RUNTIME
@@ -172,6 +175,7 @@ static void _Make(MAP *m,int port) {
         }
         m->read[n] = read;m->write[n] = write;m->code[n] = code;
     }
+    m->top = m->write[63];if (watching) m->write[63] = 0;
     m->made = true;
 }
 
@@ -188,6 +192,15 @@ void KEEPINRAM(MEMChanged)(void) {
     for (int i = 0;i < MAPS;i++) maps[i].made = false;
     _Select();
     if (chips->changed != NULL) chips->changed();
+}
+
+/**
+ * @brief      Have writes to the last 1K looked at closely, to see one to $FF00.
+ */
+void KEEPINRAM(MEMWatchFF00)(bool on) {
+    if (on == watching) return;
+    watching = on;
+    for (int i = 0;i < MAPS;i++) if (maps[i].made) maps[i].write[63] = on ? 0 : maps[i].top;
 }
 
 void MEMReset(void) {
@@ -208,6 +221,7 @@ static __attribute__((noinline)) uint8_t KEEPINRAM(_ReadSlow)(uint16_t a,int lef
 
 static __attribute__((noinline)) void KEEPINRAM(_WriteSlow)(uint16_t a,uint8_t d,int left) {
     if (a < 2) _WritePort(a,d,left);
+    else if (a >= 0xE000) { *(uint8_t *)(map->top + a) = d;if (a == 0xFF00 && chips->written != NULL) chips->written(); }
     else if (a >= 0xD000) chips->write(a,d,left);
     else c64Memory.ram[a] = d;
 }
@@ -245,6 +259,13 @@ static __attribute__((noinline)) void KEEPINRAM(_WriteTwice)(uint16_t a,uint8_t 
     _WriteSlow(a,d,left);
 }
 void MEMStore(uint16_t a,uint8_t d) { _Write(a,d,0); }                              // As an instruction would
+
+//
+//      Another chip has the bus : the 6510's port is only the 6510's, so it finds the RAM there.
+//
+uint8_t KEEPINRAM(MEMReadDMA)(uint16_t a) { return (a < 2) ? under[a] : _Read(a,0); }
+void KEEPINRAM(MEMWriteDMA)(uint16_t a,uint8_t d) { if (a < 2) under[a] = d; else _Write(a,d,0); }
+
 ALWAYS void _WriteBoth(uint16_t a,uint8_t old,uint8_t d,int left) {
     const uintptr_t p = map->write[a >> 10];
     if (__builtin_expect(p != 0 && a >= 2,1)) *(uint8_t *)(p + a) = d; else _WriteTwice(a,old,d,left);

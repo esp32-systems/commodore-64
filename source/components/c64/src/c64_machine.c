@@ -52,6 +52,7 @@ static int irqs = 0;
 
 #define IRQ_VIC         (1)
 #define IRQ_CIA         (2)
+#define IRQ_REU         (4)
 
 //
 //      The VIC stops the CPU, for a bad line or sprites, at the first cycle that reads, but it can go on
@@ -545,7 +546,8 @@ static uint8_t KEEPINRAM(_ReadVIC)(uint16_t a,int left) {
     const int reg = a & 0x3F;
     if (reg != 0x11 && reg != 0x12) return VICRead(a);
     const int at = (int)(_Now(left) - lineStart) - RASTER_AT,line = vic.raster,last = c64Timing.lines - 1;
-    if (at >= C64_LINE + (line == last)) vic.raster = (line == last) ? 0 : line + 1; // (Line 0's number is a cycle late.)
+    if (at < 0 && reuActive) vic.raster = (line == 0) ? last : line - 1;            // (The 6510 can't read it so soon.)
+    else if (at >= C64_LINE + (line == last)) vic.raster = (line == last) ? 0 : line + 1; // (Line 0's number is a cycle late.)
     else if (at == 0 && line == 0) vic.raster = last;
     const uint8_t d = VICRead(a);
     vic.raster = line;
@@ -568,6 +570,7 @@ static uint8_t KEEPINRAM(_ReadChip)(uint16_t a,int left) {
             accessTime = _Now(left);return CIARead(&cia2,a,accessTime + ahead);
         case 14: case 15:
             if (c64Cartridge.present) { const int d = CARRead(a);if (d >= 0) return d; }
+            if (reuPresent && a >= 0xDF00) return REURead(a);
             break;
         default:                                                                    // The SID is all of $D400 to $D7FF.
             if ((a & 0x1F) == 0x19 || (a & 0x1F) == 0x1A) return KEYReadPaddle((a & 0x1F) - 0x19,CIAOutA(&cia1) >> 6);
@@ -588,6 +591,7 @@ static void KEEPINRAM(_WriteChip)(uint16_t a,uint8_t d,int left) {
             break;
         case 14: case 15:
             if (c64Cartridge.present && CARWrite(a,d)) break;
+            if (reuPresent && a >= 0xDF00) { REUWrite(a,d);break; }
             // Fall through
             __attribute__((fallthrough));
         case 4: case 5: case 6: case 7:
@@ -605,7 +609,7 @@ void C64WriteIO(uint16_t a,uint8_t d) { _WriteChip(a,d,0); }
 
 static void _Motor(bool on,int left) { motorTime = _Now(left);TAPMotor(on);_Stop(); }
 
-static const C64CHIPS chips = { _ReadChip,_WriteChip,_Changed,_Now,_Motor };
+static const C64CHIPS chips = { _ReadChip,_WriteChip,_Changed,_Now,_Motor,REUWritten };
 
 // *******************************************************************************************
 //
@@ -663,6 +667,55 @@ static void _Cycles(void) {
     }
 }
 
+//
+//      The REU has the bus. The 6510 is stopped as it is about to read its next instruction, so what that will be is
+//      already decided : an interrupt that comes from here on is taken after it.
+//
+//      When the VIC wants the bus, the REU loses it at once if it is reading, and after another cycle if it is writing. If its
+//      last write was then, it takes a cycle more to let go.
+//
+static uint8_t linesBefore;                                                         // The 6510's
+static bool begun;
+static int late;                                                                    // Writes since the VIC wanted it
+static int64_t spriteLate = 0;                                                      // It wants it a cycle late when sprite 0 begins (a 6569)
+
+void REUStarted(void) { begun = false;_Stop(); }
+void REUInterrupt(bool on) { if (on != ((irqs & IRQ_REU) != 0)) _IRQ(IRQ_REU,on); }
+
+static inline int64_t _Until(void) {                                                // When the VIC has done with it. 0 if it hasn't it
+    for (int s = 0;s < stopCount && stops[s].from <= clock;s++) if (stops[s].to > clock) return (clock == spriteLate) ? 0 : stops[s].to;
+    return 0;
+}
+static inline bool _Wait(void) { const int64_t to = _Until();if (to != 0) clock = to;return to != 0; }
+
+/**
+ * @brief      It has just written in the cycle before this, when the VIC wants the bus. The 6510 still gets this one.
+ */
+static void _LetGo(void) { for (int s = 0;s < stopCount;s++) if (stops[s].from == clock) stops[s].from++; }
+
+static void KEEPINRAM(_Copy)(int64_t to) {
+    if (!begun) {
+        begun = true;late = 0;over = 0;linesBefore = cpu6510.lines;
+        if (spriteLate == clock) spriteLate = 0;                                    // (It has to be copying already to use that.)
+        if (_Wait()) return;
+    }
+    while (clock < to) {
+        bool wrote,waited = false;
+        const bool more = REUCycle(&wrote);
+        clock++;
+        if (!wrote) _Wait();
+        else if (_Until() == 0) late = 0;
+        else if (++late > 1) { waited = _Wait();late = 0; }
+        if (more) continue;
+        if (waited) { clock++;_Wait(); }
+        else if (wrote && late == 1) _LetGo();
+        REUFinish();
+        const uint8_t came = cpu6510.lines & ~linesBefore & (M65_LINE_IRQ | M65_LINE_NMI);
+        if (came || (linesBefore & M65_LINE_NEW)) cpu6510.lines |= M65_LINE_NEW;
+        return;
+    }
+}
+
 /**
  * @brief      Run the CPU up to a time. It can go a few cycles past it.
  */
@@ -678,6 +731,7 @@ static void KEEPINRAM(_RunTo)(int64_t to) {
             if (falls <= clock) { _TapeTo(clock);continue; }
             if (falls + CIAInterruptDelay() < next) next = falls + CIAInterruptDelay();
         }
+        if (__builtin_expect(reuActive,0)) { _Copy((next < to) ? next : to);continue; }
         const bool watching = turning && _Watch();
         if (watching && next > clock + 1) next = clock + 1;                         // An instruction at a time
         if (next > to) next = to;
@@ -729,6 +783,7 @@ static void KEEPINRAM(_AddSprites)(int line) {
     spritesAdded[0] = true;
     uint8_t on = VICSpritesNext(false);
     if (on == 0) return;
+    if (reuPresent && c64Timing.sprites == 0 && VICSprite0Begins()) spriteLate = lineStart + SPRITE_AT(0);
     const bool goesOn = (on & 0xE0) && VICIsBad(line + 1);
     for (int next = 0;next <= (goesOn ? 1 : 0);next++) {
         for (int s = 0;s < 8;s++) {
@@ -763,7 +818,7 @@ static void _NotBad(int next) {
  * @brief      $D011 has been written : this may be a bad line after all, from now, or not be one.
  */
 static void _Scrolled(int64_t now) {
-    if (!running) return;
+    if (!running && !reuActive) return;
     if (VICIsBad(vic.raster) && now < lineStart + FETCHED_AT - 1) {
         if (!badAdded[0]) { _AddBad(0,now + 1);_AddSprites(vic.raster); }
     } else if (badAdded[0] && now < lineStart + BAD_AT) _NotBad(0);
@@ -858,7 +913,7 @@ void C64Reset(void) {
     CIAReset(&cia1);CIAReset(&cia2);
     vic.cycles = C64_LINE;vic.lines = C64_LINES;vic.ends = SPRITES_AT + c64Timing.sprites;
     VICReset();
-    CARReset();MEMReset();
+    CARReset();REUReset();MEMReset();
     for (int i = 0;i < MEM_CHIP_CODE;i++) MEMSetChipCode(i,0);
     DRVReset();accessTime = clock;_Look1541();C64TapeChanged();
     CPUReset6510();

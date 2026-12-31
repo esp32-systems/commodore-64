@@ -7,7 +7,8 @@ What it doesn't do, and what differs from a real one. As of 29th December 2026.
 - Saving to tape. SAVE to a disk works.
 - A 1571 or 1581 with its own CPU. A D71 or D81 works by the KERNAL's routines only, so a game with its own loader has to be on a D64 or G64.
 - A 1541 as drive 9, 10 or 11. While drive 8 is one, those aren't there.
-- The user port, printers, light pens, paddles, a second SID, and expansion RAM (the REU).
+- The user port, printers, light pens, paddles, and a second SID.
+- An REU's memory can't be loaded from a file, or saved to one. It is empty after a restart. A cartridge that uses `$DF00` itself hides an REU's registers, as most freezers do.
 - Cartridges : an EasyFlash can be read but not written, and the Expert isn't done. The kinds that are done are in `c64_cartridge.c`.
 
 ## Where it differs

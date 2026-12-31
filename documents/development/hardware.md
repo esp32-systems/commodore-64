@@ -36,6 +36,19 @@ The 1541 has its own clock, of 1,000,000Hz. Its disk turns 300 times a minute, s
 | `$DC00`, `$DD00` | CIA 1 (keyboard, joysticks, IRQ) and 2 (serial bus, the VIC's bank, NMI) |
 | `$DE00`, `$DF00` | The cartridge's. With none, what the VIC has just fetched (checked) |
 
+## The REU
+
+At `$DF00`, again every 32 bytes. It copies to, from, or swaps with the C64's memory, or compares, with the 6510 stopped.
+
+- A byte takes a cycle, and 2 for a swap. A comparison that fails takes another, unless it was at the last byte.
+- It sees what the 6510 would, chips and ROMs too, but finds RAM at `$0000` and `$0001`.
+- The VIC has the bus first. A write can be done in the first cycle that the VIC wants it, but not a read (checked).
+- Its chip counts 19 bits, so one of more than 512K goes round in each 512K. The rest of the bank stays as it was written.
+- Writing half of a 16 bit register puts the other half back to what was last written there.
+- An interrupt that comes as it copies is taken after one more instruction (checked).
+
+"Checked" is against VICE's x64sc, not a real one.
+
 ## The VIC-II
 
 - A bad line is one from `$30` to `$F7` whose low three bits are YSCROLL, with the display on. The VIC takes the CPU's bus from cycle 12, for 40 fetches. The CPU can still write for 3 cycles.

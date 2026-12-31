@@ -25,6 +25,7 @@ In `source/c64` :
 | `-tape <file>` | Put a tape in : a `.tap`, `.t64` or `.prg`. LOAD presses PLAY |
 | `-slowtape` | Tapes load as slowly as real ones |
 | `-cart <file>` | A cartridge : a `.crt`, `.bin` or `.rom` |
+| `-reu <K>` | A RAM Expansion Unit : 128 (a 1700), 256 (a 1764), 512 (a 1750), and on, doubling, to 16384 |
 | `-turbo` | The 6510 as fast as it will go |
 | `-slowdrive` | The 1541 loads as slowly as a real one |
 | `-fastdrive` | Drive 8 isn't a 1541, so is faster |
@@ -92,6 +93,7 @@ Arrow keys move and change, and RETURN chooses. What it changes is kept, in `c64
 | Tapes load | "Fast" takes out the waiting. "As a real one" doesn't |
 | Cartridge | Puts one in, or takes it out, and restarts |
 | Cartridge's button | Presses it, if it has one, as an Action Replay does |
+| RAM expansion | None, or an REU of 128K to 16MB. 512K is what most programs want. It is used from the next restart, and is empty then |
 | Drive 8 is | A real 1541, or "Fast, not a 1541", which games with their own loaders don't work with |
 | The 1541 loads | "Quick LOAD" : the 1541 opens the file, and the rest comes straight from the D64. Games' own loaders are as slow as they were. "Quick, flat out" runs everything as fast as it can while the drive is in use, music too. "As a real one" changes nothing |
 | Display (the board) | 50Hz or 60Hz, for the monitor. RETURN twice restarts the board with the other. If it is 50Hz, press RETURN when you see it. If you don't, it goes back to 60Hz after 15 seconds |

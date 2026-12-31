@@ -16,6 +16,7 @@
 //          -tape <file>        A tape (.tap, .t64 or .prg), on the storage. LOAD presses PLAY
 //          -slowtape           Tapes load as slowly as real ones
 //          -cart <path>        A cartridge
+//          -reu <K>            A RAM Expansion Unit : 128, 256, 512, and so on to 16384
 //          -turbo              The 6510 as fast as it will go
 //          -slowdrive          The 1541 loads as slowly as a real one, LOAD too
 //          -fastdrive          Drive 8 isn't a 1541, so is faster
@@ -82,6 +83,7 @@ static void _Options(void) {
         if (option[0] == '-' && atoi(option + 1) >= 8 && atoi(option + 1) < 8 + DRV_UNITS) disks[atoi(option + 1) - 8] = value;
         if (strcmp(option,"-cart") == 0) cartridge = value;
         if (strcmp(option,"-tape") == 0) tape = value;
+        if (strcmp(option,"-reu") == 0) REUSetSize(atoi(value));
         if (strcmp(option,"-start") == 0) startFile = value;
         if (strcmp(option,"-speed") == 0) speed = atoi(value);
         if (strcmp(option,"-frames") == 0) framesWanted = atoi(value);

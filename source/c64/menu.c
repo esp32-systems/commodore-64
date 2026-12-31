@@ -181,6 +181,19 @@ static void _ChangeReal(int direction) { C64SetReal1541(!C64GetReal1541()); }
 static void _SID(char *buffer,int size) { snprintf(buffer,size,"%s",SETGet8580() ? "8580" : "6581"); }
 static void _ChangeSID(int direction) { SETSet8580(!SETGet8580()); }
 
+static void _REU(char *buffer,int size) {
+    const int k = REUGetSize();
+    if (k == 0) snprintf(buffer,size,"None");
+    else if (k > 512) snprintf(buffer,size,"REU, %dMB",k / 1024);
+    else snprintf(buffer,size,"REU, %dK (%s)",k,(k == 128) ? "1700" : (k == 256) ? "1764" : "1750");
+}
+static void _ChangeREU(int direction) {                                             // None, 128K and on to 16MB
+    const int k = REUGetSize();
+    if (direction > 0) REUSetSize((k == 0) ? 128 : (k == 16384) ? 0 : k * 2);
+    else REUSetSize((k == 0) ? 16384 : (k == 128) ? 0 : k / 2);
+    _Say("Restart it now");
+}
+
 static void _CIA(char *buffer,int size) { snprintf(buffer,size,"%s",CIAGet8521() ? "8521" : "6526"); }
 static void _ChangeCIA(int direction) { CIASet8521(!CIAGet8521()); }
 
@@ -214,7 +227,6 @@ static const ITEM items[] = {
     { "Restart",NULL,NULL,_Reset },
     { "PAL or NTSC",_Hertz,_ChangeHertz,NULL },
     { "RESTORE key",NULL,NULL,_NMI },
-    { NULL,NULL,NULL,NULL },
     { "Drive 8",_Disk8,NULL,_Browse8 },
     { "Drive 9",_Disk9,NULL,_Browse9 },
     { "Drive 10",_Disk10,NULL,_Browse10 },
@@ -224,6 +236,7 @@ static const ITEM items[] = {
     { "Tapes load",_TapesLoad,_ChangeTapesLoad,NULL },
     { "Cartridge",_Cartridge,NULL,_BrowseCartridge },
     { "Cartridge's button",NULL,NULL,_Freeze },
+    { "RAM expansion",_REU,_ChangeREU,NULL },
     { "Drive 8 is",_Real,_ChangeReal,NULL },
     { "The 1541 loads",_Loading,_ChangeLoading,NULL },
     #ifndef RUNTIME

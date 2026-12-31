@@ -81,6 +81,7 @@ static const struct {
 } settings[] = {
     { "hertz",50,60,C64GetHertz,C64SetHertz },
     { "display",50,60,SETGetDisplay,SETSetDisplay },
+    { "reu",0,16384,REUGetSize,REUSetSize },                                        // K
     { "turbo",0,1,_GetTurbo,_SetTurbo },
     { "loading1541",0,2,C64Get1541Loading,C64Set1541Loading },                    // As a real one, quick LOAD, and flat out too
     { "real1541",0,1,_GetReal,_SetReal },

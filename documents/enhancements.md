@@ -12,6 +12,7 @@ Compared with a C64 as it was sold, with a 1541 and a datasette. What it lacks, 
 | LOAD from a disk | About 400 bytes a second | **At once**, from a D64, with the 1541 still a real one for games' own loaders |
 | Tapes | Minutes | **A tape's waiting is taken out**, whatever its loader. What is on the screen while it loads is still seen |
 | Cartridges | Pushed in with the power off | A file, from the menu |
+| More memory | An REU, bought separately, up to 512K | **An REU of up to 16MB**, from the menu |
 | The display | A television | HDMI, 50Hz or 60Hz |
 | Joysticks | Two ports, and moving the plug | **USB gamepads**, with the port chosen in the menu, or both ports from one. The PC keyboard's keypad is a joystick |
 | The mouse | A 1351 | Any USB mouse is one |

@@ -63,6 +63,7 @@ void VICFetch(void);                                                            
 void VICEndLine(void);                                                              // At cycle 55 : the next line's sprites
 bool VICIsBad(int line);                                                            // Will this line be, or the next ?
 uint8_t VICSpritesNext(bool isNext);                                                // Which will be fetched at the end of the line, or the next
+bool VICSprite0Begins(void);                                                       // At the end of this line
 uint8_t VICBus(int cycle);                                                          // What it has just fetched
 void VICSetInterrupt(bool on);                                                      // The machine has this.
 

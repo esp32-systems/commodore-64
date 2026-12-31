@@ -237,6 +237,8 @@ uint8_t KEEPINRAM(VICSpritesNext)(bool isNext) {
     return n;
 }
 
+bool KEEPINRAM(VICSprite0Begins)(void) { return (vic.reg[0x15] & 1) && vic.reg[1] == (vic.raster & 0xFF) && !sprites[0].on; }
+
 /**
  * @brief      The characters and colours for a row, on a bad line. If it only became one after the line had begun
  *             (FLI, VSP) the row isn't set back to 0, those before that aren't fetched, and the next 3 are rubbish,

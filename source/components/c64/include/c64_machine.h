@@ -84,6 +84,19 @@ bool CARWrite(uint16_t a,uint8_t d);
 bool CARFreeze(void);                                                               // Its button, if it has one
 void CARLine(void);
 
+//      c64_reu.c
+extern bool reuPresent,reuActive;                                                   // There is one, and it is copying
+void REUSetSize(int k);                                                             // 0 for none, or 128 to 16384, from the next reset
+int REUGetSize(void);
+void REUReset(void);
+uint8_t REURead(uint16_t a);                                                        // $DF00-$DFFF
+void REUWrite(uint16_t a,uint8_t d);
+void REUWritten(void);                                                              // $FF00 has been
+bool REUCycle(bool *wrote);
+void REUFinish(void);
+void REUStarted(void);                                                              // These two are c64_machine.c's.
+void REUInterrupt(bool on);
+
 //      c64_program.c
 bool PRGRunFile(const char *path);                                                  // Restart, and start whatever it has. On the storage
 bool PRGRun(const uint8_t *data,int size);                                          // The same for a program : a .prg or .p00
