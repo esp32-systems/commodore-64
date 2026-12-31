@@ -11,7 +11,6 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 
 **Only when the owner says that it can be used.**
 
-- The REU : it is built for the board, but hasn't been run there.
 - Robocop 2 shows about 4 frames in 1000 twice, and Gryzor too. It is probably core 1 being late with the drawing ; find out, and make it quicker.
 - Katakis, Uridium, Wizball and Gryzor run, but it wasn't shown that they answer the joystick. Licence to Kill (a tape) wasn't got past its title, nor Impossible Mission 2 finished.
 - More of the hardest games : 15 were tried, of the 50 first meant.

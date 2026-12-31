@@ -4,7 +4,7 @@ What has changed, newest first.
 
 ## 31st December 2026 : not released
 
-- **An REU**, of 128K to 16MB : "RAM expansion" in the menu, or `-reu`. It is the same as VICE's to the cycle, in 79 tests. Sonic the Hedgehog, which needs one, plays on the PC with 256K and with 512K, with all of it loaded or not.
+- **An REU**, of 128K to 16MB : "RAM expansion" in the menu, or `-reu`. It is the same as VICE's to the cycle, in 79 tests. Sonic the Hedgehog, which needs one, plays on the board with 512K, and on the PC with 256K too.
 - **Loud sounds no longer distort.** Three loud voices on a SID were more than 16 bits, so their tops were cut off. Everything is half as loud, so turn the volume up. Found in the Commodore 65 emulator, by comparing with MAME's SID and VICE's reSID.
 
 ## 29th December 2026 : version 1.0

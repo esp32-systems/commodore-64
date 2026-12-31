@@ -8,6 +8,7 @@ On the board, by hand :
 
 - **Turrican 2** : the title screen and the game screen work.
 - **Mayhem in Monsterland** works.
+- **Sonic the Hedgehog**, with a 512K REU, works (31st December 2026). It was all loaded into the REU first. In two lots of 6 seconds of the game all 301 frames were drawn, none was shown twice, and core 0's longest was 16.5ms of its 20.
 - **Robocop** looks fine. (It was Robocop 2 that was on the board.)
 
 ## On the board
