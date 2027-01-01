@@ -2,10 +2,13 @@
 
 What has changed, newest first.
 
-## 31st December 2026 : not released
+## 1st January 2027 : version 1.1
 
+- **On the SD card, everything but the ROMs is in `/software/commodore-64`**, which was `/commodore-64`. Move yours, or it won't find them. That is the games, the disks, and the settings. The ROMs stay in `/systems/roms/commodore-64`.
 - **An REU**, of 128K to 16MB : "RAM expansion" in the menu, or `-reu`. It is the same as VICE's to the cycle, in 79 tests. Sonic the Hedgehog, which needs one, plays on the board with 512K, and on the PC with 256K too.
 - **Loud sounds no longer distort.** Three loud voices on a SID were more than 16 bits, so their tops were cut off. Everything is half as loud, so turn the volume up. Found in the Commodore 65 emulator, by comparing with MAME's SID and VICE's reSID.
+- **On the PC, a file is started by its name by itself**, as the last thing on the line. `-start` is for one on the storage. `usage.md` has them.
+- The parts that the emulators have in common are in one place, https://github.com/esp32-systems/components, as `source/shared`. Nothing is different to use. A `git clone` needs `--recurse-submodules`, or the first `make` fetches it.
 
 ## 29th December 2026 : version 1.0
 
