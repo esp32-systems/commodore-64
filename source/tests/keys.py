@@ -18,10 +18,10 @@ sys.path.insert(0,os.path.join(HERE,"..","scripts"))
 import control
 
 PORT = 18150
-SCROLL_LOCK,F5,ESC,F7,PRINT_SCREEN,PAGE_DOWN = "47","3E","29","40","46","4E"
+SCROLL_LOCK,F5,ESC,F7,CTRL_F11,PAGE_DOWN = "47","3E","29","40","01 44","4E"
 
 def Tap(link,key):
-    link._Send("KEYS 00 {0}\nKEYS 00\n".format(key).encode())
+    link._Send("KEYS {0}\nKEYS 00\n".format(key if " " in key else "00 " + key).encode())
     link._ReadLine(5);link._ReadLine(5)
     time.sleep(0.3)
 
@@ -50,8 +50,8 @@ def Main():
                 Tap(link,SCROLL_LOCK);Check("Scroll Lock stops it",not IsRunning(link))
                 before = PC(link);Tap(link,F7);Check("F7 steps",PC(link) != before and not IsRunning(link))
                 Tap(link,run);Check("Key {0} runs it".format(run),IsRunning(link))
-            Tap(link,PRINT_SCREEN);Check("Print Screen opens the menu",not IsRunning(link))
-            Tap(link,SCROLL_LOCK);Tap(link,PRINT_SCREEN);Check("and closes it, and what was pressed in it isn't the debugger's",IsRunning(link))
+            Tap(link,CTRL_F11);Check("Ctrl-F11 opens the menu",not IsRunning(link))
+            Tap(link,SCROLL_LOCK);Tap(link,CTRL_F11);Check("and closes it, and what was pressed in it isn't the debugger's",IsRunning(link))
             link.Command("POKE","C000","EE20D0AD0DDD40");link.Command("POKE","0318","00C0") # NMI : the border's next colour
             colours = [int(link.Command("IO","D020"),16) & 15]
             for i in range(5):

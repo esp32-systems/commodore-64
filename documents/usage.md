@@ -41,7 +41,7 @@ In `source/c64` :
 
 ## Starting a game
 
-Put games on the SD card, in `/software/commodore-64`. Press Print Screen for the menu, choose "Start a file", and choose the game. It does what is needed :
+Put games on the SD card, in `/software/commodore-64`. Press Ctrl-F11 for the menu, choose "Start a file", and choose the game. It does what is needed :
 
 | File | What happens |
 | --- | --- |
@@ -59,7 +59,7 @@ Put games on the SD card, in `/software/commodore-64`. Press Print Screen for th
 
 | | |
 | --- | --- |
-| Print Screen | The menu |
+| Ctrl-F11 | The menu |
 | Ctrl-F12 | Turbo, on or off |
 | Ctrl-Escape | Restart |
 | Scroll Lock | The debugger |
@@ -123,7 +123,7 @@ Arrow keys move and change, and RETURN chooses. What it changes is kept, in `c64
 
 ## Controlling it from the PC
 
-`source/scripts/control.py` controls the emulator from a PC while it runs : the board, over its USB-C cable, or the PC version with `--port tcp:localhost:<port>`, if that was started with `-control <port>`. It copies files, starts programs, presses keys, takes pictures, reads and changes memory, and measures the speed. [control.md](control.md) has all its commands.
+`source/scripts/control.py` controls the emulator from a PC while it runs : the board, over its USB-C cable, or the PC version with `--port tcp:localhost:<port>`, if that was started with `-control <port>`. In the Windows and Linux downloads it is beside the emulator, as `control.py`, and needs Python 3. It copies files, starts programs, presses keys, takes pictures, reads and changes memory, and measures the speed. [control.md](control.md) has all its commands.
 
 ## The launcher
 
