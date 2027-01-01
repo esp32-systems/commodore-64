@@ -40,7 +40,7 @@ In `source/c64` :
 
 ## Starting a game
 
-Put games on the SD card, in `/commodore-64`. Press Print Screen for the menu, choose "Start a file", and choose the game. It does what is needed :
+Put games on the SD card, in `/software/commodore-64`. Press Print Screen for the menu, choose "Start a file", and choose the game. It does what is needed :
 
 | File | What happens |
 | --- | --- |
