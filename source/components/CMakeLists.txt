@@ -29,13 +29,13 @@ if (NOT EXISTS ${SHARED_DIR}/common)
     endif()
 endif()
 
-set(LIBRARY_PARTS common display usb keyboard hid sound storage roms network 6522 cpu6502 cia vic2 c64 drives drive1541 tape sid control)
+set(LIBRARY_PARTS common display usb keyboard hid sound storage roms network 6522 6502 cia vic2 c64 drives drive1541 tape sid control)
 
 set(LIBRARY_SOURCES "")
 set(LIBRARY_INCLUDES include)
 foreach(part ${LIBRARY_PARTS})
     set(part_dir ${CMAKE_CURRENT_LIST_DIR}/${part})
-    if (NOT EXISTS ${part_dir})
+    if (NOT EXISTS ${part_dir}/src)
         set(part_dir ${SHARED_DIR}/${part})
     endif()
     if (NOT EXISTS ${part_dir})
@@ -105,3 +105,4 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wno-unused-variable -Wno-
 #       The display has three frame buffers : display_three.c.
 #
 target_compile_definitions(${COMPONENT_LIB} PRIVATE DSP_THREE_BUFFERS)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE SID_IN_RAM)                      # The SID's code is in the chip's own memory

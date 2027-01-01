@@ -15,7 +15,7 @@ A Commodore 64 : a 6510, 64K, a VIC-II, two CIAs, a SID, a 1541 and a datasette.
 | `source/c64` | The application : options, special keys, menu, settings |
 | `source/components/c64` | The machine. `c64_machine.c` is the one to read first |
 | `source/components/vic2` `cia` `sid` `cpu6502` `via` | The chips |
-| `source/components/drive1541` | The real 1541, for drive 8 |
+| `source/shared/parts/drive1541` | The real 1541, for drive 8 |
 | `source/components/drives` | The other drives, by catching the KERNAL |
 | `source/components/tape` | The datasette |
 | `source/tests` | The tests. `tests.md` says what each is, and how to run it |

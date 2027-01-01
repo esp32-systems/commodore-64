@@ -18,7 +18,7 @@ What the ROMs are, and where they are from, is in `../roms.md`. They are not fre
 
 | | |
 | --- | --- |
-| `components/c64/src/c64_keyboard.c`, `components/cpu6502` (`m65_execute.h`, `m65_state.c`) | Partly from xemu, by LGB, by way of `commodore-128` and `c65-emulator`. **GPL v2 or later**, so the whole program is GPL |
+| `components/c64/src/c64_keyboard.c`, `shared/parts/6502` (`m65_execute.h`, `m65_state.c`) | Partly from xemu, by LGB, by way of `commodore-128` and `c65-emulator`. **GPL v2 or later**, so the whole program is GPL |
 | `components/vic2` | What it does started from xemu's, the same way, but almost none of the code is left |
 | `source/shared/systems/display/src/lt8912b.c`, `esp_lcd_lt8912b.h` | Espressif's HDMI bridge driver, Apache 2.0 |
 | `source/shared/systems/common/src/font.c` | The debugger's and menu's font, from the Neo6502 firmware, MIT |
