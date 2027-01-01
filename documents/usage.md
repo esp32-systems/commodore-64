@@ -20,6 +20,7 @@ In `source/c64` :
 
 | Option | |
 | --- | --- |
+| `<file>` | Start this file, from anywhere on the PC. It can be before or after the options |
 | `-pal` `-ntsc` | 50Hz or 60Hz |
 | `-start <file>` | Start any program, tape, disk or cartridge |
 | `-tape <file>` | Put a tape in : a `.tap`, `.t64` or `.prg`. LOAD presses PLAY |
