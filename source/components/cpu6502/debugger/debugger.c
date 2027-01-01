@@ -61,44 +61,9 @@ static bool runOnRelease = false;                                               
 static uint32_t lastKeyCheck,lastDraw;
 static volatile bool pressed[256];                                                   // Since they were last looked at : DBGKeyPressed()
 
-/**
- * @brief      The machine's part : reading memory, its own lines, and resetting it.
- */
-void DBGSetMachine(uint8_t (*peek)(uint16_t address),DBGINFOFUNCTION info,void (*reset)(void)) {
-    dbgPeek = peek;dbgInfo = info;machineReset = reset;
-}
-
-/**
- * @brief      The machine's memory in pages, for the dump to show.
- *
- * @param[in]  read   Reads a page
- * @param[in]  pages  How many there are
- * @param[in]  first  The one shown first
- */
-void DBGSetPages(uint8_t (*read)(int page,uint16_t offset),int pages,int first) {
-    pageRead = read;pageCount = pages;pageShown = first;
-}
-
-/**
- * @return     A byte for the memory dump.
- */
-uint8_t DBGReadData(uint16_t address) {
-    return (dbg.page >= 0) ? pageRead(dbg.page,address) : dbgPeek(address);
-}
-
-void DBGSetIdle(void (*function)(void)) { idle = function; }
-
-void DBGStartStopped(void) {
-    startStopped = true;
-}
-
-bool DBGIsShowing(void) {
-    return dbg.showing;
-}
-
-bool DBGIsStopped(void) {
-    return !dbg.running;
-}
+#define DBG_OWN_TakeKeys
+#define DBG_NO_TakeKeys
+#include "debugger_shared.h"
 
 // *******************************************************************************************
 //
@@ -117,12 +82,6 @@ static void _SetBreaks(bool on) {
     cpu6510.breakAddress[1] = on ? dbg.stepBreakpoint : -1;
     isBreaking = on && (dbg.breakpoint >= 0 || dbg.stepBreakpoint >= 0);
     if (isBreaking) cpu6510.lines |= M65_LINE_BREAK; else cpu6510.lines &= ~M65_LINE_BREAK;
-}
-
-static void _Redraw(void) {
-    DBGDrawScreen();
-    DBGPlatformShow();
-    lastDraw = COMClock();
 }
 
 /**
@@ -184,12 +143,6 @@ int DBGStepOverAddress(uint16_t address) {
 static const uint8_t hexKeys[16] = {
     KEY_0,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_A,KEY_B,KEY_C,KEY_D,KEY_E,KEY_F
 };
-
-/**
- * @brief      A key has been pressed. (This is in the keyboard's task.) It is kept until the debugger looks, so one that is
- *             let go again before that isn't missed.
- */
-void DBGKeyPressed(uint8_t code) { pressed[code] = true; }
 
 static bool _Take(uint8_t code) {
     const bool was = pressed[code];
